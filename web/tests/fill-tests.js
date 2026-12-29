@@ -57,22 +57,16 @@
       return { AttemptId: item.attemptId, QuestionId: item.questionId, BlankId: item.blankId, Status: status, Score: score, MaxScore: item.maxScore, Reason: reason || 'AI 判分依据' };
     }
 
-    test('完整示例解析：单空、多空、多标准答案、同义答案和分值', function () {
-      check(typeof fillExampleXml === 'string' && fillExampleXml.length > 100, '缺少完整填空示例');
+    test('NVVocab 填空示例与 XML 往返', function () {
       var bank = C.parseXml(fillExampleXml, 'fill-blank-example.xml');
-      equal(bank.Questions.length, 4, '示例题数');
+      equal(bank.Questions.length, 2, '示例题数');
       equal(bank.Questions[0].Type, 'fill_blank', '题型');
-      equal(bank.Questions[0].Blanks.length, 3, '第一题空数');
-      equal(bank.Questions[0].MaxScore, 3, '第一题满分');
-      equal(bank.Questions[0].Blanks[1].Answers.length, 2, '多标准答案数量');
-      equal(bank.Questions[0].Blanks[0].Mode, 'exact', 'exact 模式');
-      equal(bank.Questions[0].Blanks[1].Mode, 'normalized', 'normalized 模式');
-      equal(bank.Questions[0].Blanks[2].Mode, 'semantic', 'semantic 模式');
-      equal(bank.Questions[0].Blanks[2].Synonyms[0], '动态主机设置协议', '同义答案');
+      equal(bank.Questions[0].Blanks[0].Answers[0], 'pwd', '参考答案');
+      equal(bank.Questions[0].Blanks[0].Answers.length, 3, '可接受答案');
+      equal(bank.Questions[0].Category, '文件管理', '分类');
+      equal(bank.Questions[0].Source, '课堂练习', '来源');
       equal(bank.Questions[1].MaxScore, 2, '第二题满分');
-      equal(bank.Questions[2].Blanks[0].Answers.length, 2, '数学公式多答案');
-      equal(bank.Questions[2].Blanks[0].Answers[0], '(x+1)^2', '代码/数学答案保留字符');
-      check(bank.Questions[0].Explanation.indexOf('DHCP') >= 0, '解析丢失');
+      bank.Xml = '';
       var exported = C.currentXml(bank), again = C.parseXml(exported, 'again.xml');
       equal(again.Id, bank.Id, '导出再导入的题库 ID');
       equal(again.Questions.map(function (q) { return q.Id; }).join(','), bank.Questions.map(function (q) { return q.Id; }).join(','), '导出再导入的题目 ID');
@@ -244,7 +238,7 @@
       equal(state.Active.FeedbackPending, true, '立即评分停留'); equal(C.current(bank, state.Active).Id, bank.Questions[0].Id, '反馈仍显示当前题'); equal(state.Active.Draft.length, 0, '反馈时不保留草稿');
       var restored = C.validateState(clone(state)); equal(restored.Active.FeedbackPending, true, '恢复反馈状态'); equal(restored.Active.Attempts[0].Blanks[2].Status, 'pending', '恢复待批阅空');
       C.advance(restored); equal(restored.Active.FeedbackPending, false, '下一题解除反馈'); equal(C.current(restored.Banks[0], restored.Active).Id, bank.Questions[1].Id, '下一题'); check(restored.Active.Draft.join('') === '', '下一题草稿为空'); equal(restored.Active.Position, 1, '位置');
-      reject(function () { submitDraft(restored, restored.Banks[0], ['']); }, '空填空不能提交');
+      equal(submitDraft(clone(restored), restored.Banks[0], ['']).Status, 'incorrect', '空答案直接判错');
       var completeDraft = ['传输控制协议'];
       var second = submitDraft(restored, restored.Banks[0], completeDraft);
       equal(second.Status, 'correct', '第二题语义精确命中'); equal(restored.Active.Completed, true, '完成答题');
@@ -343,7 +337,7 @@
       var migrated = C.validateState(old);
       equal(migrated.Banks[0].Id, 'legacy-bank', '旧题库 ID'); equal(migrated.Banks[0].Questions[0].Id, 'legacy-q', '旧题目 ID'); equal(migrated.Wrongs[0].Count, 3, '旧错题次数'); equal(migrated.Active.BankId, 'legacy-bank', '旧进度引用');
       equal(migrated.Banks[0].Questions[0].Type, 'multiple_choice', '补题型'); equal(migrated.Banks[0].Questions[0].MaxScore, 1, '补满分'); equal(migrated.SelectedBankId, 'legacy-bank', '保留选中题库'); equal(migrated.ShowAnswers, false, '补显示设置'); equal(migrated.ImmediateScoring, false, '补立即评分');
-      check(Array.isArray(migrated.History) && migrated.History.length === 0, '补历史'); equal(migrated.AI.Enabled, true, '保留 AI 启用'); equal(migrated.AI.Model, 'deepseek-v4-pro', '保留合法模型'); equal(migrated.AI.Mode, 'confirm', '保留模式');
+      check(Array.isArray(migrated.History) && migrated.History.length === 0, '补历史'); equal(migrated.AI.Provider, 'DEEPSEEK', '默认服务'); equal(migrated.AI.IgnoreCase, true, '默认忽略大小写');
       check(migrated.Active.Attempts[0].Status === 'incorrect' && migrated.Active.Attempts[0].Score === 0, '旧作答迁移'); check(!!migrated.Active.SessionId && !!migrated.Active.Attempts[0].AttemptId, '补记录 ID');
       var serialized = JSON.stringify(migrated); check(serialized.indexOf('sk-legacy-unexpected') < 0 && serialized.indexOf('sk-top-unexpected') < 0, '备份/状态不得保留意外 Key'); check(migrated.AI.ApiKey === undefined && migrated.apiKey === undefined, '意外 Key 字段应被剥离');
       var roundtrip = C.validateState(JSON.parse(serialized)); equal(roundtrip.Wrongs.length, 1, '迁移后备份恢复');
@@ -365,7 +359,7 @@
     test('填空草稿、多空输入数量和空值在持久化校验中得到保护', function () {
       var t = fresh(), state = t.state, bank = t.bank;
       state.Active.Draft = ['X=1', '', '', ''];
-      reject(function () { C.submit(state, bank); }, '未填完所有空不能提交');
+      equal(C.submit(clone(state), bank).Blanks[2].Status, 'incorrect', '空答案不进入 AI 队列');
       var saved = C.validateState(clone(state)); equal(saved.Active.Draft.length, 4, '保存前补全空草稿数组'); equal(saved.Active.Draft[1], '', '保留未填草稿');
       state.Active.Draft = ['X=1', 'Not Found', '动态主机配置协议', 'UDP 67', 'extra'];
       reject(function () { C.submit(state, bank); }, '多余草稿被拒绝');
@@ -386,6 +380,69 @@
       reject(function () { C.parseXml(over, 'over.xml'); }, '整题超过 1000 分应拒绝');
     });
 
+    var linuxXml = '<ncre_linux_fill_bank title="Linux"><volume id="3"><question source="资料 1">' +
+      '<prompt>命令 &amp; 用法</prompt><correct_answer>pwd / /bin/pwd；foo 或 bar</correct_answer>' +
+      '<accepted_answer>cwd</accepted_answer><analysis>解析</analysis></question></volume></ncre_linux_fill_bank>';
+    test('Linux 导入、参考答案拆分、卷和来源、判分设置', function () {
+      var t = fresh(linuxXml), q = t.bank.Questions[0];
+      equal(q.Category, '第3卷', '卷号');
+      equal(q.Source, '资料 1', '来源');
+      equal(q.Explanation, '解析', '解析');
+      equal(q.MaxScore, 10, '默认分值');
+      var hit = submitDraft(t.state, t.bank, [' 【 “ PwD ” 】 ']);
+      equal(hit.Score, 10, '首尾符号');
+      equal(hit.Blanks[0].ByAI, false, '本地判分');
+      equal(hit.Blanks[0].Confidence, 1, '本地置信度');
+      equal(C.pendingItems(t.state).length, 0, '本地命中跳过 AI');
+      t = fresh(linuxXml);
+      equal(submitDraft(t.state, t.bank, ['cwd']).Status, 'correct', '备选答案');
+      t = fresh(linuxXml);
+      equal(submitDraft(t.state, t.bank, ['【；】']).Status, 'incorrect', '空答案');
+      equal(C.pendingItems(t.state).length, 0, '空答案不请求 AI');
+      t = fresh(linuxXml);
+      t.state.AI.IgnoreCase = false;
+      equal(submitDraft(t.state, t.bank, ['PWD']).Status, 'review', '大小写敏感');
+      equal(C.normalizeFillAnswer(' （ cat   -a ） '), 'cat -a', '空白压缩');
+      equal(C.normalizeFillAnswer('PWD.'), 'pwd.', '保留英文句点');
+      equal(C.normalizeFillAnswer('ＰＷＤ'), 'ｐｗｄ', '不做宽窄字符转换');
+    });
+    test('NVVocab 待复核、失败重试、AI 判定写回和错题去重', function () {
+      var t = fresh(linuxXml), state = t.state;
+      submitDraft(state, t.bank, ['no']);
+      var item = C.pendingItems(state)[0];
+      equal(item.referenceAnswer, 'pwd / /bin/pwd；foo 或 bar', '参考答案');
+      equal(item.explanation, '解析', '上下文');
+      equal(state.Wrongs.length, 0, '待复核不计错题');
+      var result = { AttemptId:item.attemptId, QuestionId:item.questionId, BlankId:item.blankId,
+        Status:'review', Reason:'网络失败', ByAI:false, Confidence:0 };
+      equal(C.applyAIGrades(state, [result]).applied, 1, '异常待复核');
+      equal(C.pendingItems(state)[0].byAI, false, '失败来源标记');
+      C.archiveActive(state);
+      state = C.validateState(clone(state));
+      result.Status = 'incorrect'; result.ByAI = true; result.Confidence = 0.83; result.Reason = '命令用途不同';
+      equal(C.applyAIGrades(state, [result, result]).applied, 1, '重复结果只写回一次');
+      equal(state.Wrongs[0].Count, 1, '错题只记一次');
+      var restored = C.validateState(clone(state)), record = restored.History[0].Attempts[0].Blanks[0];
+      equal(record.ByAI, true, '备份保留来源');
+      equal(record.Confidence, 0.83, '备份保留置信度');
+      equal(record.Reason, result.Reason, '备份保留判定原因');
+    });
+    test('选择题混排、人工和 AI 判对、分数持久化', function () {
+      var t = fresh('<quiz><question type="fill_blank" score="120"><text>x</text><reference_answer>a</reference_answer></question>' +
+        '<question type="multiple_choice"><text>y</text><option id="A">1</option><option id="B">2</option><answer>A</answer></question></quiz>');
+      submitDraft(t.state, t.bank, ['other']);
+      var item = C.pendingItems(t.state)[0];
+      var reply = { AttemptId:item.attemptId, QuestionId:item.questionId, BlankId:item.blankId, Status:'correct', ByAI:true, Confidence:1.4, Reason:'等价' };
+      equal(C.applyAIGrades(t.state, [reply]).rejected, 1, '无效置信度不计分');
+      equal(C.pendingItems(t.state).length, 1, '无效结果仍可复核');
+      reply.Confidence = 0.9;
+      C.resolvePending(clone(t.state), item.attemptId, item.blankId, 'correct');
+      equal(C.applyAIGrades(t.state, [reply]).applied, 1, 'AI 判对');
+      submitDraft(t.state, t.bank, ['A']);
+      var saved = C.validateState(clone(t.state));
+      equal(C.score(saved.Active), 121, '混合题库总分');
+      equal(saved.Wrongs.length, 0, '判对不计错题');
+    });
     output.done = true;
     return output;
   }

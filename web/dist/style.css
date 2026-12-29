@@ -127,3 +127,23 @@ button,a.button,summary{touch-action:manipulation}.card-title h1{min-width:0}.ac
   .blank-wrap{margin-left:0;margin-right:0}
   .blank-answer,.blank-reason{font-size:.8rem}
 }
+
+
+.board{margin:16px 0 22px;border-block:1px solid var(--line);padding:12px 0}
+.board summary{cursor:pointer;color:var(--primary);font-weight:600;line-height:2;font-size:.94rem}
+.board .todo{color:var(--error)}.board .done{color:var(--success)}.board .flagged{color:#855200}
+.dark .board .flagged{color:#ffdf86}
+.numbers{display:flex;flex-wrap:wrap;max-height:32vh;overflow-y:auto;padding:4px;margin:8px -4px 0}
+.numbers button{margin:4px;padding:0 5px;min-width:44px;min-height:44px;border-radius:12px;font-weight:600}
+.numbers .todo{background:var(--incorrect);border-color:var(--error)}
+.numbers .done{background:var(--correct);border-color:var(--success)}
+.numbers .flagged,.dark .numbers .flagged,button[data-act="mark"][aria-pressed="true"]{background:#ffe59b;color:#624100;border-color:#e9ad28}
+.numbers [aria-current="step"]{outline:2px solid var(--primary);outline-offset:1px}
+#xml-prompt{width:100%;white-space:pre-wrap}
+@media(max-width:540px){
+ .board summary{font-size:.8rem}
+ .board .numbers{justify-content:flex-start}
+ .actions button{min-height:44px}
+ .card,.field,.actions>*{min-width:0;max-width:100%}
+ .app-header{flex-wrap:wrap}
+}

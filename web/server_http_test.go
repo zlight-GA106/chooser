@@ -48,7 +48,7 @@ func TestEmbeddedFilesAndMIMETypes(t *testing.T) {
 		{"/csv.js", "text/javascript", "ChooserCsv"},
 		{"/example.csv", "text/csv", "题目,A,B"},
 		{"/fill-blank-example.xml", "application/xml", "fill_blank"},
-		{"/ai-prompt.txt", "text/plain", "只输出"},
+		{"/ai-prompt.txt", "text/plain", "reference_answer"},
 		{"/default.xml", "application/xml", "<quiz>"},
 		{"/manifest.webmanifest", "application/manifest+json", "EasyChooser"},
 	} {
@@ -92,7 +92,7 @@ func TestEntityTagsAndCacheHeaders(t *testing.T) {
 			t.Errorf("conditional %q: code=%d body=%d", value, res.Code, res.Body.Len())
 		}
 	}
-	for _, target := range []string{"/", "/index.html?v=1.5.1", "/sw.js?v=1.5.1", "/site-config.js"} {
+	for _, target := range []string{"/", "/index.html?v=1.6.2", "/sw.js?v=1.6.2", "/site-config.js"} {
 		if res := requestTo(h, http.MethodGet, target, nil); res.Header().Get("Cache-Control") != "no-cache" {
 			t.Errorf("%s must revalidate", target)
 		}
@@ -221,7 +221,7 @@ func TestOptionalICPFilingNumber(t *testing.T) {
 		t.Fatalf("site-config.js must not be cached: %q", response.Header().Get("Cache-Control"))
 	}
 	index := requestTo(h, http.MethodGet, "/", nil)
-	if !strings.Contains(index.Body.String(), "site.js?v=1.5.1") || !strings.Contains(index.Body.String(), `id="site-icp"`) {
+	if !strings.Contains(index.Body.String(), "site.js?v=1.6.2") || !strings.Contains(index.Body.String(), `id="site-icp"`) {
 		t.Fatal("footer wiring missing from index")
 	}
 	// No filing number is invented when the deployer omits the option.

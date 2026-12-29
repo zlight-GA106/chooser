@@ -1,7 +1,7 @@
 /* Static app shell stays on device; user banks and answers never leave IndexedDB.
  * AI endpoints are POST-only and deliberately excluded from every cache path. */
-var VERSION = 'chooser-shell-1.5.1';
-var FILES = ['./index.html', './help.html', './example.xml?v=1.5.1', './example.csv?v=1.5.1', './fill-blank-example.xml?v=1.5.1', './ai-prompt.txt?v=1.5.1', './default.xml?v=1.5.1', './guide.json?v=1.5.1', './style.css?v=1.5.1', './core.js?v=1.5.1', './csv.js?v=1.5.1', './storage.js?v=1.5.1', './ai.js?v=1.5.1', './site.js?v=1.5.1', './app.js?v=1.5.1', './icon.svg?v=1.5.1', './icon.ico?v=1.5.1', './manifest.webmanifest?v=1.5.1', './icon-192.png?v=1.5.1', './icon-512.png?v=1.5.1'];
+var VERSION = 'chooser-shell-1.6.2-open';
+var FILES = ['./index.html', './help.html', './example.xml?v=1.6.2', './example.csv?v=1.6.2', './fill-blank-example.xml?v=1.6.2', './ai-prompt.txt?v=1.6.2', './default.xml?v=1.6.2', './guide.json?v=1.6.2', './style.css?v=1.6.2-open', './ai-style.css?v=1.6.2-open', './core.js?v=1.6.2', './csv.js?v=1.6.2', './storage.js?v=1.6.2', './ai.js?v=1.6.2', './site.js?v=1.6.2', './app.js?v=1.6.2-open', './icon.svg?v=1.6.2', './icon.ico?v=1.6.2', './manifest.webmanifest?v=1.6.2', './icon-192.png?v=1.6.2', './icon-512.png?v=1.6.2'];
 self.addEventListener('install', function (event) {
   // Do not skipWaiting on update: an old open tab keeps its complete old shell
   // until all tabs close, then the new worker activates and cleans old caches.
@@ -28,7 +28,7 @@ self.addEventListener('fetch', function (event) {
     return;
   }
   // Only cache our static files. Never cache APIs, authentication, AI payloads or unrelated hosts.
-  if (!/\/(?:index\.html|help\.html|style\.css|core\.js|csv\.js|storage\.js|ai\.js|site\.js|app\.js|default\.xml|example\.xml|example\.csv|fill-blank-example\.xml|guide\.json|ai-prompt\.txt|icon(?:-192\.png|-512\.png|\.ico|\.svg)|manifest\.webmanifest)$/.test(path)) return;
+  if (!/\/(?:index\.html|help\.html|ai-style\.css|style\.css|core\.js|csv\.js|storage\.js|ai\.js|site\.js|app\.js|default\.xml|example\.xml|example\.csv|fill-blank-example\.xml|guide\.json|ai-prompt\.txt|icon(?:-192\.png|-512\.png|\.ico|\.svg)|manifest\.webmanifest)$/.test(path)) return;
   event.respondWith(caches.open(VERSION).then(function (cache) {
       return cache.match(request, { ignoreSearch: true }).then(function (response) {
       if (response) return response;

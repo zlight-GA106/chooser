@@ -39,7 +39,10 @@
   function numberText(value) { return String(roundScore(value)); }
   function isFill(question) { return !!question && question.Type === 'fill_blank'; }
   function isFinalStatus(status) { return status === 'correct' || status === 'partially_correct' || status === 'incorrect'; }
-  function defaultAI() { return { Enabled: false, Model: AI_MODELS[0], Mode: 'auto' }; }
+  function defaultAI() {
+    if (root.ChooserAI) return root.ChooserAI.defaults();
+    return { Provider:'DEEPSEEK', BaseUrl:'https://api.deepseek.com', Model:'deepseek-v4-flash', IgnoreCase:true, Prompt:'' };
+  }
   function uid(prefix) {
     var crypto = root.crypto || root.msCrypto, random = '', bytes, i;
     if (crypto && crypto.getRandomValues && typeof Uint32Array !== 'undefined') {
@@ -108,7 +111,7 @@
   function canonicalFill(question) {
     var output = '';
     function append(part) { output += String(part).length + ':' + String(part); }
-    append('fill_blank'); append(question.Text);
+    append(question.NVFill ? 'nv_fill' : 'fill_blank'); append(question.Text);
     question.Blanks.forEach(function (blank) {
       append(blank.Id); append(blank.Mode); append(numberText(blank.Score));
       blank.Answers.forEach(append); append('#synonyms');
@@ -192,6 +195,22 @@
       if (occurrences !== 1) fail('题干必须为第 ' + (blanks.indexOf(blank) + 1) + ' 空包含一次占位符 [[' + blank.Id + ']]，实际为 ' + occurrences + ' 次。');
     });
   }
+  // QuizXmlParser and QuizXmlWriter use different aliases for the same fields.
+  function parseNVFill(node, question) {
+    var reference = childText(node, ['reference_answer', 'correct_answer']);
+    if (!reference) fail('填空题缺少参考答案 <reference_answer>。');
+    var accepted = [reference];
+    descendants(node, 'accepted_answer').forEach(function (item) {
+      if (trim(item.textContent)) accepted.push(trim(item.textContent));
+    });
+    accepted = accepted.concat(reference.split(/\s+\/\s+|\s*[；;]\s*|\s+或\s+/).map(trim).filter(Boolean));
+    question.NVFill = true;
+    var rawScore = attribute(node, 'score');
+    question.MaxScore = /^\+?\d+$/.test(rawScore) && Number(rawScore) <= 2147483647 ? Number(rawScore) : 10;
+    if (!question.MaxScore) fail('填空题分值必须为正数。');
+    var alternatives = unique(accepted).slice(1).sort();
+    question.Blanks = [{ Id: 'answer', Mode: 'semantic', Answers: [reference].concat(alternatives), Synonyms: [], Requirement: '', Score: question.MaxScore }];
+  }
   function parseXml(xml, filename) {
     if (typeof xml !== 'string' || !trim(xml)) fail('XML 题库内容为空。');
     if (xml.length > MAX_XML) fail('题库最多支持 32 MB。');
@@ -200,20 +219,29 @@
     var document = new root.DOMParser().parseFromString(xml, 'application/xml');
     if (!document.documentElement || tag(document.documentElement) === 'parsererror' || document.getElementsByTagName('parsererror').length) fail('XML 格式错误，请检查标签是否完整以及特殊字符是否正确转义。');
     var element = document.documentElement;
-    if (tag(element) !== 'quiz') fail('XML 根节点必须为 <quiz>。');
+    var linux = tag(element) === 'ncre_linux_fill_bank';
+    if (!linux && tag(element) !== 'quiz' && !descendants(element, 'question').some(function (q) {
+      return attribute(q, 'type').toLowerCase() === 'fill_blank';
+    })) fail('XML 根节点必须为 <quiz> 或 Linux 填空题库。');
     var name = attribute(element, 'title') || attribute(element, 'name') || childText(element, ['title']) || String(filename || '题库.xml').replace(/^.*[\\/]/, '').replace(/\.[^.]*$/, '') || '未命名题库';
     var bank = { Id: '', Name: name, ImportedAt: new Date().toISOString(), Xml: '', Questions: [] }, occurrences = dictionary();
     descendants(element, 'question').forEach(function (node) {
       var number = bank.Questions.length + 1;
       try {
         if (descendants(node, 'question').length) fail('题目节点不能互相嵌套。');
-        var type = attribute(node, 'type').toLowerCase();
+        var type = linux ? 'fill_blank' : attribute(node, 'type').toLowerCase();
         if (type && type !== 'multiple_choice' && type !== 'fill_blank') fail('不支持的题型：' + type + '，仅支持 multiple_choice 和 fill_blank。');
         var question = { Id: '', Number: number, Type: type === 'fill_blank' ? 'fill_blank' : 'multiple_choice', Text: type === 'fill_blank' ? childText(node, ['text', 'prompt']) : clean(childText(node, ['text', 'prompt'])), Explanation: childText(node, ['explanation', 'analysis']), Options: [], Answers: [], Blanks: [], MaxScore: 1 }, ids = dictionary();
+        var volume = node.parentNode;
+        while (volume !== element && tag(volume) !== 'volume') volume = volume.parentNode;
+        var volumeId = volume !== element && attribute(volume, 'id');
+        question.Category = childText(node, ['category']) || (volumeId ? '第' + volumeId + '卷' : '');
+        question.Source = childText(node, ['source']) || attribute(node, 'source');
         if (type === 'fill_blank') {
           /* Fill stems keep line breaks and internal spacing for code and formulas. */
           if (!question.Text) fail('题干 <text> 不能为空。');
-          parseFillQuestion(node, number, question);
+          if (elements(node).some(function (part) { return tag(part) === 'blank'; })) parseFillQuestion(node, number, question);
+          else parseNVFill(node, question);
         } else {
           if (!question.Text) fail('题干 <text> 不能为空。');
           descendants(node, 'option').forEach(function (option) {
@@ -244,8 +272,31 @@
     text = text.replace(/\u00a0/g, ' ').replace(/[ \t\f\v]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n+/g, ' ');
     return trim(text).toLowerCase();
   }
-  function localBlankResult(blank, raw) {
+  function normalizeFillAnswer(value, ignoreCase) {
+    var symbols = '。，,；;：:！!“”‘’"\'（）()【】[]《》';
+    var text = trim(value).replace(/[ \t\r\n\f\v]+/g, ' ');
+    var start = 0, end = text.length;
+    while (start < end && (symbols.indexOf(text[start]) >= 0 || /\s/.test(text[start]))) start++;
+    while (start < end && (symbols.indexOf(text[end - 1]) >= 0 || /\s/.test(text[end - 1]))) end--;
+    text = text.slice(start, end);
+    return ignoreCase === false ? text : text.toLowerCase();
+  }
+  function localBlankResult(blank, raw, settings, nvFill) {
     var answer = String(raw == null ? '' : raw), i, normalized;
+    if (nvFill) {
+      var ignoreCase = !settings || settings.IgnoreCase !== false;
+      normalized = normalizeFillAnswer(answer, ignoreCase);
+      var match = !!normalized && blank.Answers.concat(blank.Synonyms).some(function (candidate) {
+        return normalized === normalizeFillAnswer(candidate, ignoreCase);
+      });
+      return {
+        BlankId: blank.Id, Answer: answer, Status: !normalized ? 'incorrect' : match ? 'correct' : 'review',
+        Score: match ? blank.Score : 0, MaxScore: blank.Score, Method: 'local', ByAI: false,
+        Reason: !normalized ? '答案为空' : match ? '与参考答案精确匹配' : '本地答案未精确匹配',
+        Confidence: !normalized || match ? 1 : 0
+      };
+    }
+    // Older multi-blank banks explicitly requested exact or normalized local-only marking.
     for (i = 0; i < blank.Answers.length; i++) if (answer === blank.Answers[i]) return { BlankId: blank.Id, Answer: answer, Status: 'correct', Score: blank.Score, MaxScore: blank.Score, Method: 'exact_standard', Reason: '' };
     for (i = 0; i < blank.Synonyms.length; i++) if (answer === blank.Synonyms[i]) return { BlankId: blank.Id, Answer: answer, Status: 'correct', Score: blank.Score, MaxScore: blank.Score, Method: 'exact_synonym', Reason: '' };
     if (blank.Mode !== 'exact') {
@@ -255,12 +306,22 @@
         for (i = 0; i < blank.Synonyms.length; i++) if (normalized === normalizeAnswer(blank.Synonyms[i])) return { BlankId: blank.Id, Answer: answer, Status: 'correct', Score: blank.Score, MaxScore: blank.Score, Method: 'normalized_synonym', Reason: '' };
       }
     }
-    if (blank.Mode === 'semantic') return { BlankId: blank.Id, Answer: answer, Status: 'pending', Score: 0, MaxScore: blank.Score, Method: 'semantic_ai', Reason: '本地无法匹配，等待 AI 语义判分。' };
+
+    if (blank.Mode === 'semantic' && trim(answer)) return { BlankId: blank.Id, Answer: answer, Status: 'pending', Score: 0, MaxScore: blank.Score, Method: 'semantic_ai', Reason: '本地未匹配' };
     return { BlankId: blank.Id, Answer: answer, Status: 'incorrect', Score: 0, MaxScore: blank.Score, Method: blank.Mode === 'normalized' ? 'normalized_miss' : 'exact_miss', Reason: '' };
   }
 
   function xmlText(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[ch]; }); }
   function fillXml(question) {
+    if (question.NVFill) {
+      var answers = question.Blanks[0].Answers;
+      return '<question type="fill_blank" score="' + numberText(question.MaxScore) + '"><text>' + xmlText(question.Text) +
+        '</text><reference_answer>' + xmlText(answers[0]) + '</reference_answer>' +
+        answers.slice().sort().map(function (answer) { return '<accepted_answer>' + xmlText(answer) + '</accepted_answer>'; }).join('') +
+        (question.Explanation ? '<explanation>' + xmlText(question.Explanation) + '</explanation>' : '') +
+        (question.Category ? '<category>' + xmlText(question.Category) + '</category>' : '') +
+        (question.Source ? '<source>' + xmlText(question.Source) + '</source>' : '') + '</question>';
+    }
     return '<question type="fill_blank" score="' + numberText(question.MaxScore) + '"><text>' + xmlText(question.Text) + '</text>' + question.Blanks.map(function (blank) {
       return '<blank id="' + xmlText(blank.Id) + '" mode="' + xmlText(blank.Mode) + '" score="' + numberText(blank.Score) + '">' + blank.Answers.map(function (answer) { return '<answer>' + xmlText(answer) + '</answer>'; }).join('') + blank.Synonyms.map(function (synonym) { return '<synonym>' + xmlText(synonym) + '</synonym>'; }).join('') + (blank.Requirement ? '<requirement>' + xmlText(blank.Requirement) + '</requirement>' : '') + '</blank>';
     }).join('') + (question.Explanation ? '<explanation>' + xmlText(question.Explanation) + '</explanation>' : '') + '</question>';
@@ -361,7 +422,7 @@
     if (state.SelectedBankId === old.Id) state.SelectedBankId = state.Banks.length ? state.Banks[0].Id : '';
   }
   function createState() {
-    return { Banks: [], Wrongs: [], Active: null, History: [], AI: defaultAI(), SelectedBankId: '', Dark: false, Zoom: 1, ShowAnswers: false, ImmediateScoring: false, AllowPreviousQuestion: true };
+    return { Banks: [], Wrongs: [], Active: null, History: [], AI: defaultAI(), SelectedBankId: '', Dark: false, Zoom: 1, ShowAnswers: false, ImmediateScoring: false, AllowPreviousQuestion: true, ShuffleOptions: false };
   }
   function randomIndex(length) {
     var crypto = root.crypto || root.msCrypto;
@@ -372,72 +433,133 @@
     }
     return Math.floor(Math.random() * length);
   }
-  function initDraft(session, bank) {
-    if (!session || session.Completed || session.FeedbackPending) { if (session) session.Draft = []; return; }
-    var q = byId(bank.Questions)[session.QuestionIds[session.Position]];
-    if (q && isFill(q)) session.Draft = q.Blanks.map(function () { return ''; });
-    else session.Draft = [];
+  function shuffleIds(ids) {
+    for (var i = ids.length - 1; i > 0; i--) {
+      var j = randomIndex(i + 1), temp = ids[i];
+      ids[i] = ids[j]; ids[j] = temp;
+    }
+  }
+  function shuffleOptions(bank, session) {
+    var questions = byId(bank.Questions), order = dictionary();
+    session.QuestionIds.forEach(function (id) {
+      var question = questions[id];
+      order[id] = isFill(question) ? [] : question.Options.map(function (option) { return option.Id; });
+      shuffleIds(order[id]);
+    });
+    session.ShuffledOptionIds = order;
+  }
+  function displayOptions(question, session) {
+    var order = session && session.ShuffledOptionIds && session.ShuffledOptionIds[question.Id];
+    if (isFill(question)) return [];
+    if (!order) return question.Options;
+    var options = byId(question.Options);
+    return order.map(function (id) { return options[id]; });
+  }
+  function restoreDraft(session, bank) {
+    session.Draft = [];
+    if (session.Completed || session.FeedbackPending) return;
+    var id = session.QuestionIds[session.Position];
+    if (session.OtherDrafts[id]) {
+      session.Draft = session.OtherDrafts[id];
+      delete session.OtherDrafts[id];
+    } else if (bank) {
+      var q = byId(bank.Questions)[id];
+      if (q && isFill(q)) session.Draft = q.Blanks.map(function () { return ''; });
+    }
   }
   function createSession(bank, start, end, count, random, mode) {
     if (!bank || !list(bank.Questions) || !bank.Questions.length) fail('请先选择有题目的题库。');
     if (!integer(start) || !integer(end) || start < 1 || end < start || end > bank.Questions.length) fail('题号范围无效，请输入 1–' + bank.Questions.length + ' 之间的起止题号。');
     if (!integer(count) || count < 1 || count > end - start + 1) fail('抽题数量必须在 1–' + (end - start + 1) + ' 之间。');
     var ids = bank.Questions.slice(start - 1, end).map(function (q) { return q.Id; });
-    if (random) for (var i = ids.length - 1; i > 0; i--) { var j = randomIndex(i + 1), temp = ids[i]; ids[i] = ids[j]; ids[j] = temp; }
-    var session = { SessionId: uid('session'), BankId: bank.Id, Mode: mode || '顺序练习', QuestionIds: ids.slice(0, count), Attempts: [], Position: 0, ViewIndex: null, Draft: [], Completed: false, FeedbackPending: false, StartedAt: new Date().toISOString(), CompletedAt: '' };
-    initDraft(session, bank);
+    if (random) shuffleIds(ids);
+    var session = {
+      SessionId: uid('session'), BankId: bank.Id, Mode: mode || '顺序练习', QuestionIds: ids.slice(0, count),
+      Attempts: [], Position: 0, ViewIndex: null, Draft: [], OtherDrafts: dictionary(), MarkedQuestionIds: [],
+      Completed: false, FeedbackPending: false, FeedbackQuestionId: null, StartedAt: new Date().toISOString(), CompletedAt: ''
+    };
+    restoreDraft(session, bank);
     return session;
-  }
-  function current(bank, session) {
-    if (!bank || !session || bank.Id !== session.BankId) fail('答题进度与题库不匹配。');
-    if (session.Completed && !session.FeedbackPending) fail('当前答题进度已结束。');
-    var position = session.FeedbackPending ? session.Position - 1 : session.Position;
-    if (position < 0 || position >= session.QuestionIds.length) fail('当前答题进度已结束。');
-    var question = byId(bank.Questions)[session.QuestionIds[position]];
-    if (!question) fail('当前题目已不存在。');
-    return question;
-  }
-  function isReviewing(session) {
-    return !!(session && !session.Completed && !session.FeedbackPending && integer(session.ViewIndex) && session.ViewIndex >= 0 && session.ViewIndex < session.Position);
   }
   function displayedIndex(session) {
     if (!session) return -1;
-    if (session.FeedbackPending) return session.Position - 1;
-    if (isReviewing(session)) return session.ViewIndex;
-    return session.Position;
+    if (session.FeedbackPending) return session.QuestionIds.indexOf(session.FeedbackQuestionId);
+    return integer(session.ViewIndex) ? session.ViewIndex : session.Position;
   }
-  function displayed(bank, session) {
+  function questionAt(bank, session, index) {
     if (!bank || !session || bank.Id !== session.BankId) fail('答题进度与题库不匹配。');
     if (session.Completed && !session.FeedbackPending) fail('当前答题进度已结束。');
-    var position = displayedIndex(session);
-    if (position < 0 || position >= session.QuestionIds.length) fail('当前答题进度已结束。');
-    var question = byId(bank.Questions)[session.QuestionIds[position]];
+    var question = byId(bank.Questions)[session.QuestionIds[index]];
     if (!question) fail('当前题目已不存在。');
     return question;
   }
+  function current(bank, session) {
+    return questionAt(bank, session, isReviewing(session) ? session.Position : displayedIndex(session));
+  }
+  function displayed(bank, session) {
+    return questionAt(bank, session, displayedIndex(session));
+  }
   function displayedAttempt(session) {
-    return isReviewing(session) ? (session.Attempts[session.ViewIndex] || null) : null;
+    var id = session.QuestionIds[displayedIndex(session)];
+    for (var i = 0; i < session.Attempts.length; i++) if (session.Attempts[i].QuestionId === id) return session.Attempts[i];
+    return null;
+  }
+  function isReviewing(session) {
+    return !!(session && !session.Completed && !session.FeedbackPending && integer(session.ViewIndex));
+  }
+  function toggleMark(session) {
+    if (!session || (session.Completed && !session.FeedbackPending)) fail('本次答题已结算。');
+    var id = session.QuestionIds[displayedIndex(session)], index = session.MarkedQuestionIds.indexOf(id);
+    if (index >= 0) session.MarkedQuestionIds.splice(index, 1);
+    else session.MarkedQuestionIds.push(id);
+    return index < 0;
+  }
+  function jump(session, index) {
+    if (!session || session.Completed) fail('本次答题已结算。');
+    if (session.FeedbackPending) fail('请先查看本题评分，再切换题目。');
+    if (!integer(index) || index < 0 || index >= session.QuestionIds.length) fail('题号超出本轮范围。');
+    var id = session.QuestionIds[index];
+    // Keep the editable position and its draft intact while inspecting a locked answer.
+    if (session.Attempts.some(function (a) { return a.QuestionId === id; })) {
+      session.ViewIndex = index;
+    } else {
+      session.ViewIndex = null;
+      if (session.Position !== index) {
+        if (session.Draft.length) session.OtherDrafts[session.QuestionIds[session.Position]] = session.Draft;
+        session.Position = index;
+        restoreDraft(session);
+      }
+    }
+    return index;
+  }
+  function nextUnsubmitted(session) {
+    var submitted = dictionary(), count = session.QuestionIds.length, start = displayedIndex(session);
+    session.Attempts.forEach(function (a) { submitted[a.QuestionId] = true; });
+    for (var offset = 1; offset <= count; offset++) {
+      var index = (start + offset) % count;
+      if (!submitted[session.QuestionIds[index]]) return index;
+    }
+    return -1;
+  }
+  function moveNext(session) {
+    var index = nextUnsubmitted(session);
+    if (index < 0 || index === displayedIndex(session)) return false;
+    jump(session, index);
+    return true;
   }
   function canGoPrevious(session) {
-    if (!session || session.Completed || session.FeedbackPending) return false;
-    return (isReviewing(session) ? session.ViewIndex : session.Position) > 0;
+    return !!(session && !session.Completed && !session.FeedbackPending && displayedIndex(session) > 0);
   }
   function goPrevious(state) {
-    var session = state && state.Active;
     if (!state || !state.AllowPreviousQuestion || state.ImmediateScoring) fail('请先选择“可以返回上一题”，并关闭“立即评分”。');
-    if (!session || session.Completed) fail('当前答题进度已结束。');
-    if (session.FeedbackPending) fail('请先完成本题评分，再返回上一题。');
-    var position = isReviewing(session) ? session.ViewIndex : session.Position;
-    if (position <= 0) fail('已经是第一题。');
-    session.ViewIndex = position - 1;
-    return session.ViewIndex;
+    if (!canGoPrevious(state.Active)) fail('当前不能返回上一题。');
+    return jump(state.Active, displayedIndex(state.Active) - 1);
   }
   function goNextReview(state) {
     var session = state && state.Active;
     if (!isReviewing(session)) fail('当前没有正在回顾的题目。');
-    if (session.ViewIndex + 1 >= session.Position) session.ViewIndex = null;
-    else session.ViewIndex++;
-    return isReviewing(session) ? session.ViewIndex : null;
+    moveNext(session);
+    return session.ViewIndex;
   }
   function goCurrent(state) {
     if (state && state.Active) state.Active.ViewIndex = null;
@@ -496,21 +618,15 @@
     }
     wrong.LastAt = new Date().toISOString();
   }
-  function submit(state, bank) {
-    var session = state && state.Active;
-    if (!session || session.Completed || session.FeedbackPending) fail('此题已提交，请点击下一题。');
-    if (isReviewing(session)) fail('正在查看已答题目，请先回到当前题。');
-    if (session.Attempts.length !== session.Position) fail('答题进度异常，不能重复提交。');
-    var question = current(bank, session), attempt;
-    if (session.Attempts.some(function (entry) { return entry.QuestionId === question.Id; })) fail('此题已经提交过。');
+  function createAttempt(question, draft, state) {
+    var attempt;
     if (isFill(question)) {
-      var answers = fillDraftValues(question, session.Draft || []), blanks = [], i;
-      for (i = 0; i < question.Blanks.length; i++) if (!trim(answers[i])) fail('请填写第 ' + (i + 1) + ' 空。');
-      for (i = 0; i < question.Blanks.length; i++) blanks.push(localBlankResult(question.Blanks[i], answers[i]));
+      var answers = fillDraftValues(question, draft || []), blanks = [], i;
+      for (i = 0; i < question.Blanks.length; i++) blanks.push(localBlankResult(question.Blanks[i], answers[i], state.AI, question.NVFill));
       attempt = { AttemptId: uid('attempt'), QuestionId: question.Id, Selected: [], Blanks: blanks, Status: 'pending', Score: 0, MaxScore: question.MaxScore, Correct: false, WrongRecorded: false };
       recomputeFillAttempt(question, attempt);
     } else {
-      var selected = unique((session.Draft || []).map(function (id) { return trim(id).toUpperCase(); }));
+      var selected = unique((draft || []).map(function (id) { return trim(id).toUpperCase(); }));
       if (!selected.length) fail('请先选择答案。');
       var validIds = question.Options.map(function (option) { return option.Id; });
       if (selected.some(function (id) { return validIds.indexOf(id) < 0; })) fail('所选答案中包含无效选项。');
@@ -518,19 +634,55 @@
       selected = validIds.filter(function (id) { return selected.indexOf(id) >= 0; });
       attempt = { AttemptId: uid('attempt'), QuestionId: question.Id, Selected: selected.slice(), Status: sameSet(selected, question.Answers) ? 'correct' : 'incorrect', Score: sameSet(selected, question.Answers) ? 1 : 0, MaxScore: 1, Correct: sameSet(selected, question.Answers), WrongRecorded: false };
     }
-    session.Attempts.push(attempt);
+    return attempt;
+  }
+  function recordAttempt(state, bank, question, attempt) {
+    state.Active.Attempts.push(attempt);
     markWrongIfNeeded(state, bank.Id, question, attempt);
-    session.Position++; session.Draft = []; session.Completed = session.Position === session.QuestionIds.length; session.FeedbackPending = !!(state.ImmediateScoring && !state.AllowPreviousQuestion);
+  }
+  function submit(state, bank) {
+    var session = state && state.Active;
+    if (!session || session.Completed || session.FeedbackPending || displayedAttempt(session)) fail('此题已经提交过。');
+    var question = current(bank, session), attempt = createAttempt(question, session.Draft, state);
+    recordAttempt(state, bank, question, attempt);
+    var next = nextUnsubmitted(session);
+    session.Completed = next < 0;
+    session.Position = session.Completed ? session.QuestionIds.length : next;
+    session.FeedbackPending = !!(state.ImmediateScoring && !state.AllowPreviousQuestion);
+    session.FeedbackQuestionId = session.FeedbackPending ? question.Id : null;
     if (session.Completed) session.CompletedAt = new Date().toISOString();
-    initDraft(session, bank);
+    restoreDraft(session, bank);
     return attempt;
   }
   function advance(state) {
-    if (!state || !state.Active || !state.Active.FeedbackPending) fail('没有待查看的评分。');
-    state.Active.FeedbackPending = false;
-    var bank = state.Banks.filter(function (b) { return b.Id === state.Active.BankId; })[0];
-    if (bank) initDraft(state.Active, bank);
-    return state.Active;
+    var session = state && state.Active;
+    if (!session || !session.FeedbackPending) fail('没有待查看的评分。');
+    session.FeedbackPending = false;
+    session.FeedbackQuestionId = null;
+    restoreDraft(session, byId(state.Banks)[session.BankId]);
+    return session;
+  }
+  function finish(state, bank) {
+    var session = state && state.Active;
+    if (!session || !bank || bank.Id !== session.BankId) fail('答题进度与题库不匹配。');
+    if (session.Completed && !session.FeedbackPending) fail('本次答题已结算。');
+    var pending = [], questions = byId(bank.Questions), submitted = dictionary();
+    session.Attempts.forEach(function (attempt) { submitted[attempt.QuestionId] = true; });
+    // Validate every draft before recording any wrongs. An untouched question stays unanswered.
+    session.QuestionIds.forEach(function (id, index) {
+      if (submitted[id]) return;
+      var draft = !session.FeedbackPending && index === session.Position ? session.Draft : session.OtherDrafts[id];
+      if (draft && draft.some(function (value) { return trim(value); })) pending.push(createAttempt(questions[id], draft, state));
+    });
+    pending.forEach(function (attempt) { recordAttempt(state, bank, questions[attempt.QuestionId], attempt); });
+    session.Position = session.QuestionIds.length;
+    session.Completed = true;
+    session.CompletedAt = session.CompletedAt || new Date().toISOString();
+    session.FeedbackPending = false;
+    session.FeedbackQuestionId = session.ViewIndex = null;
+    session.Draft = [];
+    session.OtherDrafts = dictionary();
+    return pending;
   }
   function score(session) {
     if (!session || !list(session.Attempts)) return 0;
@@ -564,7 +716,8 @@
     var active = state.Active;
     if (!active || !list(active.Attempts) || !active.Attempts.length) return null;
     var entry = clone(active);
-    entry.Completed = true; entry.FeedbackPending = false; entry.ViewIndex = null; entry.Draft = []; entry.ArchivedAt = new Date().toISOString();
+    entry.Completed = true; entry.FeedbackPending = false; entry.ViewIndex = entry.FeedbackQuestionId = null;
+    entry.Draft = []; entry.OtherDrafts = dictionary(); entry.ArchivedAt = new Date().toISOString();
     if (!entry.CompletedAt) entry.CompletedAt = entry.ArchivedAt;
     if (!list(state.History)) state.History = [];
     state.History = state.History.filter(function (item) { return item.SessionId !== entry.SessionId; });
@@ -605,7 +758,11 @@
   }
   function pendingItems(state) {
     return collectPending(state).map(function (entry) {
-      return { key: entry.key, attemptId: entry.attempt.AttemptId, sessionId: entry.session.SessionId, bankId: entry.bank.Id, bankName: entry.bank.Name, questionId: entry.question.Id, questionNumber: entry.question.Number, questionText: entry.question.Text, blankId: entry.blank.Id, blankNumber: entry.blankIndex + 1, answers: entry.blank.Answers.slice(), synonyms: entry.blank.Synonyms.slice(), requirement: entry.blank.Requirement, response: entry.result.Answer, mode: entry.blank.Mode, maxScore: entry.blank.Score, status: entry.result.Status, reason: entry.result.Reason || '', score: entry.result.Score, suggestedStatus: entry.result.SuggestedStatus || '', suggestedScore: entry.result.SuggestedScore || 0, sessionMode: entry.session.Mode };
+      return {
+        referenceAnswer: entry.blank.Answers[0],
+        acceptedAnswers: entry.blank.Answers.concat(entry.blank.Synonyms).sort(),
+        explanation: entry.question.Explanation, confidence: entry.result.Confidence, byAI: entry.result.ByAI,
+        key: entry.key, attemptId: entry.attempt.AttemptId, sessionId: entry.session.SessionId, bankId: entry.bank.Id, bankName: entry.bank.Name, questionId: entry.question.Id, questionNumber: entry.question.Number, questionText: entry.question.Text, blankId: entry.blank.Id, blankNumber: entry.blankIndex + 1, answers: entry.blank.Answers.slice(), synonyms: entry.blank.Synonyms.slice(), requirement: entry.blank.Requirement, response: entry.result.Answer, mode: entry.blank.Mode, maxScore: entry.blank.Score, status: entry.result.Status, reason: entry.result.Reason || '', score: entry.result.Score, suggestedStatus: entry.result.SuggestedStatus || '', suggestedScore: entry.result.SuggestedScore || 0, sessionMode: entry.session.Mode };
     });
   }
   function validAIGrade(result, blank) {
@@ -619,6 +776,7 @@
     return result.Score > 0 && result.Score < result.MaxScore;
   }
   function applyAIGrades(state, results, mode) {
+    mode = mode || 'auto';
     if (!list(results)) fail('AI 判分结果格式无效。');
     if (mode !== 'auto' && mode !== 'confirm') fail('AI 批阅模式无效。');
     var lookup = dictionary(), seen = dictionary(), outcome = { applied: 0, skipped: 0, rejected: 0 };
@@ -629,13 +787,23 @@
       if (!entry) { outcome.skipped++; return; }
       if (seen[key]) { outcome.skipped++; return; }
       normalized = { AttemptId: raw.AttemptId, QuestionId: raw.QuestionId, BlankId: raw.BlankId, Status: raw.Status, Score: raw.Score, MaxScore: raw.MaxScore, Reason: raw.Reason };
+      if (entry.question.NVFill) {
+        if (!validNVGrade(raw) || (!raw.ByAI && raw.Status !== 'review')) {
+          outcome.rejected++;
+          return;
+        }
+        normalized.MaxScore = entry.blank.Score;
+        normalized.Score = raw.Status === 'correct' ? normalized.MaxScore : 0;
+      }
       if (normalized.QuestionId !== entry.question.Id || !validAIGrade(normalized, entry.blank)) { outcome.rejected++; return; }
       seen[key] = true;
-      if (mode === 'confirm') {
+      entry.result.ByAI = raw.ByAI !== false;
+      entry.result.Confidence = validConfidence(raw.Confidence) ? raw.Confidence : 0;
+      if (mode === 'confirm' && !entry.question.NVFill) {
         entry.result.Status = 'review'; entry.result.Score = 0; entry.result.SuggestedStatus = normalized.Status; entry.result.SuggestedScore = normalized.Score;
         entry.result.Method = 'ai_suggested'; entry.result.Reason = trim(normalized.Reason);
       } else {
-        entry.result.Status = normalized.Status; entry.result.Score = normalized.Score; entry.result.Method = 'ai'; entry.result.Reason = trim(normalized.Reason);
+        entry.result.Status = normalized.Status; entry.result.Score = normalized.Score; entry.result.Method = entry.result.ByAI ? 'ai' : 'review'; entry.result.Reason = trim(normalized.Reason);
         entry.result.SuggestedStatus = ''; entry.result.SuggestedScore = 0;
       }
       recomputeFillAttempt(entry.question, entry.attempt);
@@ -653,6 +821,7 @@
       found.result.Status = found.result.SuggestedStatus; found.result.Score = found.result.SuggestedScore; found.result.Method = 'manual_suggestion';
       found.result.Reason = trim(found.result.Reason) || '人工采纳 AI 建议。';
     } else if (decision === 'correct' || decision === 'incorrect') {
+      found.result.ByAI = false; found.result.Confidence = 1;
       found.result.Status = decision; found.result.Score = decision === 'correct' ? found.result.MaxScore : 0; found.result.Method = 'manual';
       found.result.Reason = decision === 'correct' ? '人工复核判定为正确。' : '人工复核判定为错误。';
     } else fail('人工复核操作无效。');
@@ -668,23 +837,25 @@
     if (typeof question.Explanation !== 'string') question.Explanation = '';
     if (!integer(question.Number) || question.Number < 1) question.Number = index + 1;
     if (type === 'fill_blank') {
+      if (question.NVFill && (!list(question.Blanks) || question.Blanks.length !== 1 || !question.Blanks[0] || question.Blanks[0].Mode !== 'semantic')) fail('备份填空题结构无效。');
       if (!list(question.Blanks) || !question.Blanks.length) fail('备份填空题缺少空的定义。');
       var blanks = [], ids = dictionary(), total = 0, i;
       question.Blanks.forEach(function (blank, blankIndex) {
         if (!blank || typeof blank.Id !== 'string' || !/^[A-Za-z0-9_-]{1,64}$/.test(blank.Id) || ids[blank.Id]) fail('备份填空题的空标识无效或重复。');
         ids[blank.Id] = true;
         if (BLANK_MODES.indexOf(blank.Mode) < 0) fail('备份填空题的判分模式无效。');
-        if (!validScore(blank.Score, MAX_BLANK_SCORE)) fail('备份填空题空的分值无效。');
-        if (!list(blank.Answers) || !blank.Answers.length || blank.Answers.length > 12 || unique(blank.Answers).length !== blank.Answers.length || blank.Answers.some(function (a) { return typeof a !== 'string' || !trim(a); })) fail('备份填空题标准答案无效。');
+        if (!validScore(blank.Score, question.NVFill ? 2147483647 : MAX_BLANK_SCORE)) fail('备份填空题空的分值无效。');
+        if (!list(blank.Answers) || !blank.Answers.length || (!question.NVFill && blank.Answers.length > 12) || unique(blank.Answers).length !== blank.Answers.length || blank.Answers.some(function (a) { return typeof a !== 'string' || !trim(a); })) fail('备份填空题标准答案无效。');
         if (!list(blank.Synonyms) || blank.Synonyms.length > 12 || unique(blank.Synonyms).length !== blank.Synonyms.length || blank.Synonyms.some(function (a) { return typeof a !== 'string' || !trim(a); })) fail('备份填空题同义答案无效。');
         if (typeof blank.Requirement !== 'string') blank.Requirement = '';
         total = roundScore(total + blank.Score);
         blanks.push({ Id: blank.Id, Mode: blank.Mode, Score: blank.Score, Answers: blank.Answers.slice(), Synonyms: blank.Synonyms.slice(), Requirement: blank.Requirement });
+        if (question.NVFill) return;
         var token = '[[' + blank.Id + ']]', occurrences = 0, at = 0, position;
         while ((position = question.Text.indexOf(token, at)) >= 0) { occurrences++; at = position + token.length; }
         if (occurrences !== 1) fail('备份填空题的题干占位符无效。');
       });
-      if (total > MAX_QUESTION_SCORE) fail('备份填空题总分过高。');
+      if (!question.NVFill && total > MAX_QUESTION_SCORE) fail('备份填空题总分过高。');
       question.Blanks = blanks; question.Options = []; question.Answers = []; question.MaxScore = total;
     } else {
       if (!list(question.Options) || question.Options.length < 2 || !list(question.Answers) || !question.Answers.length) fail('备份选择题内容不完整或标识重复。');
@@ -699,6 +870,13 @@
       question.Blanks = []; question.MaxScore = 1;
     }
   }
+  function validNVGrade(result) {
+    return ['correct', 'incorrect', 'review'].indexOf(result.Status) >= 0 &&
+      typeof result.ByAI === 'boolean' && validConfidence(result.Confidence);
+  }
+  function validConfidence(value) {
+    return typeof value === 'number' && isFinite(value) && value >= 0 && value <= 1;
+  }
   function validateBlankResult(question, result, index) {
     var blank = question.Blanks[index];
     if (!blank || !result || result.BlankId !== blank.Id || BLANK_STATUSES.indexOf(result.Status) < 0) fail('备份填空判分记录无效。');
@@ -707,6 +885,10 @@
     if (result.Status === 'correct' && result.Score !== result.MaxScore) fail('备份填空正确得分无效。');
     else if ((result.Status === 'incorrect' || result.Status === 'pending' || result.Status === 'review') && result.Score !== 0) fail('备份填空错误/待批阅得分无效。');
     else if (result.Status === 'partially_correct' && !(result.Score > 0 && result.Score < result.MaxScore)) fail('备份填空部分得分无效。');
+    if (result.ByAI === undefined) result.ByAI = result.Method === 'ai' || result.Method === 'ai_suggested';
+    if (result.Confidence === undefined) result.Confidence = 0;
+    if (!question.NVFill && (typeof result.ByAI !== 'boolean' || !validConfidence(result.Confidence))) fail('备份填空判分来源或置信度无效。');
+    if (question.NVFill && !validNVGrade(result)) fail('备份填空题判分状态无效。');
     if (typeof result.Method !== 'string') result.Method = '';
     if (typeof result.Reason !== 'string') result.Reason = '';
     if (result.Reason.length > 1000) fail('备份填空判分依据过长。');
@@ -743,39 +925,68 @@
       attempt.Status = expected ? 'correct' : 'incorrect'; attempt.Score = expected ? 1 : 0; attempt.MaxScore = 1; attempt.WrongRecorded = true; attempt.Selected = attempt.Selected.slice();
     }
   }
+  function validateDraft(question, draft) {
+    if (!list(draft)) fail('备份草稿格式无效。');
+    if (isFill(question)) return fillDraftValues(question, draft);
+    var ids = byId(question.Options);
+    if (unique(draft).length !== draft.length || (question.Answers.length === 1 && draft.length > 1) ||
+        draft.some(function (id) { return typeof id !== 'string' || !ids[id]; })) fail('备份草稿答案无效。');
+    return draft;
+  }
   function validateSession(session, banks, questions, label) {
-    if (!session || !banks[session.BankId] || !list(session.QuestionIds) || !session.QuestionIds.length || !list(session.Attempts) || unique(session.QuestionIds).length !== session.QuestionIds.length) fail('备份答题进度不完整。');
-    var available = questions[session.BankId];
-    if (session.QuestionIds.some(function (id) { return typeof id !== 'string' || !available[id]; })) fail('备份进度中的题目不存在。');
+    if (!session || !banks[session.BankId] || !list(session.QuestionIds) || !session.QuestionIds.length || !list(session.Attempts)) fail('备份答题进度不完整。');
+    var available = questions[session.BankId], ids = session.QuestionIds, round = dictionary(), submitted = dictionary(), seenAttempts = dictionary();
+    ids.forEach(function (id) {
+      if (typeof id !== 'string' || !available[id] || round[id]) fail('备份进度中的题目不存在或重复。');
+      round[id] = available[id];
+    });
     if (typeof session.SessionId !== 'string' || !session.SessionId) session.SessionId = uid('session');
     if (typeof session.StartedAt !== 'string') session.StartedAt = '';
     if (typeof session.CompletedAt !== 'string') session.CompletedAt = '';
     if (typeof session.ArchivedAt !== 'string') session.ArchivedAt = '';
-    session.Completed = session.Completed === true; session.FeedbackPending = session.FeedbackPending === true;
-    if (session.ViewIndex === undefined || session.ViewIndex === null) session.ViewIndex = null;
-    else if (!integer(session.ViewIndex) || session.ViewIndex < 0 || session.ViewIndex > session.Position) fail('备份回顾位置无效。');
-    else if (session.Completed || session.FeedbackPending || session.ViewIndex === session.Position) session.ViewIndex = null;
     if (typeof session.Mode !== 'string' || !trim(session.Mode)) session.Mode = '顺序练习';
-    if (!integer(session.Position) || session.Position < 0 || session.Position > session.QuestionIds.length || session.Attempts.length !== session.Position || (!session.Completed && session.Position === session.QuestionIds.length) || (session.FeedbackPending && session.Position < 1)) fail('备份答题位置无效。');
-    var seenAttempts = dictionary();
+    session.Completed = session.Completed === true; session.FeedbackPending = session.FeedbackPending === true;
+    if (!integer(session.Position) || session.Position < 0 || session.Position > ids.length ||
+        (!session.Completed && (session.Position === ids.length || session.Attempts.length === ids.length))) fail('备份答题位置无效。');
     session.Attempts.forEach(function (attempt, index) {
-      var question = available[session.QuestionIds[index]];
-      validateAttempt(question, attempt, index);
+      if (!attempt || typeof attempt.QuestionId !== 'string' || !round[attempt.QuestionId] || submitted[attempt.QuestionId]) fail('备份作答记录无效或重复。');
+      validateAttempt(round[attempt.QuestionId], attempt, index);
       if (seenAttempts[attempt.AttemptId]) fail('备份作答标识重复。');
       seenAttempts[attempt.AttemptId] = true;
+      submitted[attempt.QuestionId] = true;
     });
+    if (session.MarkedQuestionIds == null) session.MarkedQuestionIds = [];
+    var marked = session.MarkedQuestionIds;
+    if (!list(marked) || unique(marked).length !== marked.length || marked.some(function (id) { return typeof id !== 'string' || !round[id]; })) fail('备份题目标记无效或重复。');
+    var order = session.ShuffledOptionIds;
+    if (order != null) {
+      if (typeof order !== 'object' || list(order) || Object.keys(order).length !== ids.length) fail('备份随机选项题数无效。');
+      Object.keys(order).forEach(function (id) {
+        if (!round[id] || !sameSet(order[id], isFill(round[id]) ? [] : round[id].Options.map(function (o) { return o.Id; }))) fail('备份随机选项内容无效。');
+      });
+    }
+    if (session.ViewIndex == null || session.Completed || session.FeedbackPending || session.ViewIndex === session.Position) session.ViewIndex = null;
+    else if (!integer(session.ViewIndex) || !submitted[ids[session.ViewIndex]]) fail('备份回顾位置无效。');
+    var currentId = ids[session.Position];
+    if (!session.Completed && submitted[currentId]) fail('备份答题位置已提交。');
     if (!list(session.Draft)) session.Draft = [];
-    if (session.FeedbackPending && session.Draft.length) fail('已提交题目不应保留未提交草稿。');
-    if (session.Completed && session.Draft.length) fail('已结束答题不应保留未提交草稿。');
-    if (!session.Completed && !session.FeedbackPending && session.Position < session.QuestionIds.length) {
-      var q = available[session.QuestionIds[session.Position]];
-      if (isFill(q)) {
-        if (!session.Draft.length) session.Draft = q.Blanks.map(function () { return ''; });
-        if (session.Draft.length !== q.Blanks.length || session.Draft.some(function (value) { return typeof value !== 'string'; })) fail('备份填空草稿无效。');
-      } else {
-        var currentIds = byId(q.Options);
-        if (unique(session.Draft).length !== session.Draft.length || session.Draft.some(function (id) { return typeof id !== 'string' || !currentIds[id]; })) fail('备份草稿答案无效。');
-      }
+    if (session.FeedbackPending) {
+      // Older versions advanced the cursor before showing feedback and stored no feedback ID.
+      if (session.FeedbackQuestionId == null) session.FeedbackQuestionId = ids[session.Position - 1];
+      var last = session.Attempts[session.Attempts.length - 1];
+      if (!last || session.FeedbackQuestionId !== last.QuestionId) fail('备份评分题号无效。');
+    } else session.FeedbackQuestionId = null;
+    if (session.Completed || session.FeedbackPending) {
+      if (session.Draft.length) fail('已提交题目不应保留未提交草稿。');
+    } else session.Draft = validateDraft(round[currentId], session.Draft);
+    var drafts = session.OtherDrafts;
+    session.OtherDrafts = dictionary();
+    if (drafts != null) {
+      if (typeof drafts !== 'object' || list(drafts)) fail('备份草稿格式无效。');
+      Object.keys(drafts).forEach(function (id) {
+        if (session.Completed || !round[id] || submitted[id] || (!session.FeedbackPending && id === currentId)) fail('备份草稿题号无效。');
+        session.OtherDrafts[id] = validateDraft(round[id], drafts[id]);
+      });
     }
     return session;
   }
@@ -784,6 +995,7 @@
     if (!list(state.History)) state.History = [];
     state.SelectedBankId = typeof state.SelectedBankId === 'string' ? state.SelectedBankId : '';
     state.Dark = state.Dark === true; state.ShowAnswers = state.ShowAnswers === true; state.ImmediateScoring = state.ImmediateScoring === true;
+    state.ShuffleOptions = state.ShuffleOptions === true;
     if (typeof state.AllowPreviousQuestion !== 'boolean') state.AllowPreviousQuestion = !state.ImmediateScoring;
     else state.AllowPreviousQuestion = state.AllowPreviousQuestion === true;
     // "Return to previous question" and immediate scoring are mutually exclusive.
@@ -791,7 +1003,18 @@
     if (state.AllowPreviousQuestion) state.ImmediateScoring = false;
     if (typeof state.Zoom !== 'number' || !isFinite(state.Zoom) || state.Zoom < 0.5 || state.Zoom > 3) state.Zoom = 1;
     var savedAI = state.AI && typeof state.AI === 'object' ? state.AI : {};
-    state.AI = { Enabled: savedAI.Enabled === true, Model: AI_MODELS.indexOf(savedAI.Model) >= 0 ? savedAI.Model : AI_MODELS[0], Mode: savedAI.Mode === 'confirm' ? 'confirm' : 'auto' };
+    state.AI = defaultAI();
+    // Older builds stored only the model and review preferences.
+    if (!savedAI.Provider && typeof savedAI.Model === 'string' && trim(savedAI.Model)) {
+      state.AI.Model = savedAI.Model;
+    }
+    if (savedAI.Provider === 'DEEPSEEK' || savedAI.Provider === 'OPENAI_COMPATIBLE') {
+      ['Provider', 'BaseUrl', 'Model', 'Prompt'].forEach(function (k) {
+        if (typeof savedAI[k] === 'string' && trim(savedAI[k])) state.AI[k] = savedAI[k];
+      });
+    }
+    state.AI.IgnoreCase = savedAI.IgnoreCase !== false;
+    if (!state.Ranges || typeof state.Ranges !== 'object' || Array.isArray(state.Ranges)) state.Ranges = {};
     ['apiKey', 'ApiKey', 'DEEPSEEK_API_KEY', 'deepseekApiKey'].forEach(function (key) { delete state[key]; });
     var banks = dictionary(), questions = dictionary(), wrongKeys = dictionary();
     state.Banks.forEach(function (bank) {
@@ -830,9 +1053,9 @@
     if (session == null) { state.Active = null; return state; }
     validateSession(session, banks, questions, 'active');
     if (sessionIds[session.SessionId]) fail('备份当前进度与历史记录重复。');
-    if ((!state.AllowPreviousQuestion || state.ImmediateScoring) && session.ViewIndex !== null) session.ViewIndex = null;
+    // Number-board review remains available even if the previous-question button is hidden.
     return state;
   }
 
-  root.ChooserCore = { createState: createState, parseXml: parseXml, createSession: createSession, current: current, displayed: displayed, displayedIndex: displayedIndex, displayedAttempt: displayedAttempt, isReviewing: isReviewing, canGoPrevious: canGoPrevious, goPrevious: goPrevious, goNextReview: goNextReview, goCurrent: goCurrent, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
+  root.ChooserCore = { normalizeFillAnswer: normalizeFillAnswer, createState: createState, parseXml: parseXml, createSession: createSession, current: current, displayed: displayed, jump: jump, toggleMark: toggleMark, moveNext: moveNext, shuffleOptions: shuffleOptions, displayOptions: displayOptions, finish: finish, displayedIndex: displayedIndex, displayedAttempt: displayedAttempt, isReviewing: isReviewing, canGoPrevious: canGoPrevious, goPrevious: goPrevious, goNextReview: goNextReview, goCurrent: goCurrent, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
 }(typeof window !== 'undefined' ? window : this));

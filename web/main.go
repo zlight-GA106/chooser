@@ -1,6 +1,5 @@
 // EasyChooser's small HTTP server uses only the Go standard library. All quiz
-// state stays in the browser; the optional AI endpoints only forward the
-// minimum fill-blank grading payload using a user-supplied, non-persistent key.
+// State stays in the browser. Grading requests go directly to the configured provider.
 package main
 
 import (
@@ -20,7 +19,6 @@ import (
 	"mime"
 	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"os/signal"
 	"path"
@@ -31,7 +29,7 @@ import (
 	"time"
 )
 
-const version = "1.5.1"
+const version = "1.6.2"
 
 //go:embed dist/*
 var embeddedFiles embed.FS
@@ -45,7 +43,6 @@ type asset struct {
 type webHandler struct {
 	base   string
 	assets map[string]asset
-	ai     *aiService
 }
 
 func main() {
@@ -90,7 +87,7 @@ func main() {
 		protocol = "https"
 	}
 	fmt.Printf("EasyChooser server v%s\nListen: %s://%s%s\n", version, protocol, listener.Addr(), handler.base)
-	fmt.Println("Quiz banks, progress and answers are saved in each browser; AI grading is optional and uses only a user-supplied, non-persistent DeepSeek API Key.")
+	fmt.Println("Browser-local data. No server-side AI relay.")
 	if *cert != "" {
 		err = server.ServeTLS(listener, *cert, *key)
 	} else {
@@ -137,7 +134,7 @@ func newWebHandler(files fs.FS, base string, icpValues ...string) (*webHandler, 
 	if err != nil {
 		return nil, err
 	}
-	handler := &webHandler{base: prefix, assets: make(map[string]asset), ai: newAIService()}
+	handler := &webHandler{base: prefix, assets: make(map[string]asset)}
 	err = fs.WalkDir(files, ".", func(name string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -222,32 +219,6 @@ func (h *webHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	name := strings.TrimPrefix(requestPath, h.base)
-	if name == "api/grade" || name == "api/ai/test" {
-		if r.Method != http.MethodPost {
-			w.Header().Set("Allow", http.MethodPost)
-			writeAPIError(w, apiFailure{Status: http.StatusMethodNotAllowed, Code: "method_not_allowed", Message: "AI 接口仅接受 POST 请求。"})
-			return
-		}
-		if !sameOriginRequest(r) {
-			writeAPIError(w, apiFailure{Status: http.StatusForbidden, Code: "cross_origin_denied", Message: "AI 接口仅允许同源页面调用。"})
-			return
-		}
-		mediaType, _, mediaErr := mime.ParseMediaType(r.Header.Get("Content-Type"))
-		if mediaErr != nil || !strings.EqualFold(mediaType, "application/json") {
-			writeAPIError(w, apiFailure{Status: http.StatusUnsupportedMediaType, Code: "unsupported_media_type", Message: "AI 接口只接受 application/json 请求。"})
-			return
-		}
-		if h.ai == nil {
-			writeAPIError(w, apiFailure{Status: http.StatusServiceUnavailable, Code: "ai_unavailable", Message: "AI 阅卷服务未就绪。"})
-			return
-		}
-		if name == "api/grade" {
-			h.ai.handleGrade(w, r)
-		} else {
-			h.ai.handleTest(w, r)
-		}
-		return
-	}
 	if r.Method != http.MethodGet && r.Method != http.MethodHead {
 		w.Header().Set("Allow", "GET, HEAD")
 		w.Header().Set("Cache-Control", "no-store")
@@ -304,24 +275,6 @@ func (h *webHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, _ = w.Write(body)
-}
-
-// sameOriginRequest rejects browser cross-site calls while still allowing
-// non-browser clients such as curl (which omit Origin). Requiring JSON and not
-// emitting CORS headers provides the second layer.
-func sameOriginRequest(r *http.Request) bool {
-	if site := r.Header.Get("Sec-Fetch-Site"); site != "" && site != "same-origin" && site != "none" {
-		return false
-	}
-	origin := r.Header.Get("Origin")
-	if origin == "" {
-		return true
-	}
-	parsed, err := url.Parse(origin)
-	if err != nil || parsed.Host == "" || (parsed.Scheme != "http" && parsed.Scheme != "https") {
-		return false
-	}
-	return strings.EqualFold(parsed.Host, r.Host)
 }
 
 func writeJSON(w http.ResponseWriter, r *http.Request, value any) {
