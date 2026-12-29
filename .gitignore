@@ -31,6 +31,12 @@ node_modules/
 state.json
 state.json.bak
 
+# Local SDK/browser test tools and generated release artifacts. Never commit these.
+/.tools/
+/.tmp/
+/release/
+/web/tests/node_modules/
+
 # Editor and OS files.
 .vs/
 .vscode/

@@ -1,0 +1,32 @@
+[Unit]
+Description=EasyChooser Web Service
+Documentation=https://github.com/zlight-GA106/chooser
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=easychooser
+Group=easychooser
+WorkingDirectory=/opt/easychooser
+# 可选：填写部署者自己的真实备案号；不确定时不要填写，页脚会隐藏。
+# Environment=CHOOSER_ICP=请替换为真实备案号
+ExecStart=/opt/easychooser/easychooser-web -addr 127.0.0.1:8088
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+# 程序不需要写服务器磁盘；题库和成绩都在访问者浏览器中。
+ReadWritePaths=
+
+[Install]
+WantedBy=multi-user.target

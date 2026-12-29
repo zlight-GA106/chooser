@@ -4,3 +4,5 @@ node_modules/
 tests/*.log
 tests/screenshots/
 tests/*-state.json
+tests/*-report.*
+tests/node_modules/

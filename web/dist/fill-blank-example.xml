@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<quiz title="EasyChooser 填空题示例">
+  <question type="fill_blank" score="3">
+    <text>某主机的 IPv4 地址为 192.168.1.10/24，网络地址是 [[net]]，主机地址可以写为 [[host]]，DHCP 的中文全称是 [[dhcp]]。</text>
+    <blank id="net" mode="exact" score="1">
+      <answer>192.168.1.0</answer>
+    </blank>
+    <blank id="host" mode="normalized" score="1">
+      <answer>0.0.0.10</answer>
+      <answer>10</answer>
+      <requirement>填写主机位形式 0.0.0.10，或十进制主机号 10。</requirement>
+    </blank>
+    <blank id="dhcp" mode="semantic" score="1">
+      <answer>动态主机配置协议</answer>
+      <synonym>动态主机设置协议</synonym>
+      <requirement>必须写出 DHCP 的中文全称；只描述“自动分配 IP 地址”等功能不得得分。</requirement>
+    </blank>
+    <explanation>192.168.1.10/24 的网络地址是 192.168.1.0，主机位形式为 0.0.0.10，主机号为 10。DHCP 的全称是动态主机配置协议，也可译为动态主机设置协议。</explanation>
+  </question>
+  <question type="fill_blank" score="2">
+    <text>在 Python 3 中，表达式 2 ** 10 的值是 [[power]]；TCP 建立连接需要 [[handshake]] 次握手。</text>
+    <blank id="power" mode="exact" score="1">
+      <answer>1024</answer>
+    </blank>
+    <blank id="handshake" mode="normalized" score="1">
+      <answer>3</answer>
+      <synonym>三次</synonym>
+      <requirement>填写整数 3 或中文“三次”。</requirement>
+    </blank>
+    <explanation>2 的 10 次方等于 1024；TCP 使用三次握手建立连接。</explanation>
+  </question>
+  <question type="fill_blank" score="1">
+    <text>把二次式 x² + 2x + 1 因式分解，填写最简结果（使用 ^ 表示乘方，不要加入空格）：[[factored]]</text>
+    <blank id="factored" mode="exact" score="1">
+      <answer>(x+1)^2</answer>
+      <answer>(x+1)(x+1)</answer>
+    </blank>
+    <explanation>(x+1)^2 与 (x+1)(x+1) 都是正确展开的等价写法；严格模式要求内容和空格都与答案一致。</explanation>
+  </question>
+  <question type="fill_blank" score="1">
+    <text>表达式 3 &lt; 5 的逻辑值是 [[logic]]（填 true 或 false）。</text>
+    <blank id="logic" mode="semantic" score="1">
+      <answer>true</answer>
+      <requirement>只接受布尔值。如果只描述“3 小于 5”而没有给出布尔值，应判错或待复核。</requirement>
+    </blank>
+    <explanation>3 小于 5 是真命题，所以布尔值为 true。</explanation>
+  </question>
+</quiz>

@@ -1,227 +1,131 @@
-# 选择器 by zlight106
+# EasyChooser（原“选择器”）by zlight106
 
-轻量的选择题练习与课堂考试工具，提供 Windows 单文件离线版和手机、平板、电脑通用的网页版。Go 标准库服务端内嵌网页、题库、图标及帮助，运行时无需安装 Go、Node.js、Python 或数据库。
+轻量化、离线优先、无需注册账号的智能题库练习工具：Windows 单文件桌面版，以及 Go 标准库服务端内嵌网页的 PWA Web 版。题库、答案、错题、历史与设置保存在当前浏览器；没有数据库、账号系统或外部 CDN。
 
-[桌面版 v1.6.2](https://github.com/zlight-GA106/chooser/releases/tag/v1.6.2) · [网页版和 Go 服务端 v1.4.0](https://github.com/zlight-GA106/chooser/releases/tag/v1.4.0) · [使用说明](使用说明.md) · [CSV 示例](assets/example.csv) · [XML 示例](assets/example.xml)
+本次交付为 **EasyChooser Web v1.5.0**：在原有单选、多选、判断题基础上增加填空题、多空独立判分、旧版数据迁移、DeepSeek BYOK AI 语义阅卷、待批阅队列与完整 PWA 离线支持。**Windows WPF 桌面版保持 v1.6.2 原样，不支持本次新增的填空和 AI 功能。**
 
-## 功能与数据保存
+- Web v1.5.0 源码标签：`web-v1.5.0`（桌面版已有历史标签 `v1.5.0`，两者不可混用）
+- [Web 使用说明与 XML 规范](web/dist/help.html) · [填空题 XML 规范](docs/XML题库规范-v1.5.0.md) · [填空题示例](web/dist/fill-blank-example.xml) · [AI 出题提示词](web/dist/ai-prompt.txt)
+- [桌面版 v1.6.2 说明](使用说明.md) · [更新日志与升级说明](CHANGELOG.md) · [测试报告与已知限制](docs/测试与验收-v1.5.0.md)
 
-- 单选、多选、T/F 判断、按范围练习、随机考试；每题 1 分，结束后显示成绩。
-- 支持“显示答案”和“立即评分”，错题按答错次数统计，自动保存答题进度。
-- 题库支持新建、导入、名称或内容搜索、分页查看、编辑及校验 XML、重命名、导出、删除。
-- 重命名保留记录；编辑保留未改变题目的错题次数，影响当前进度时先提示确认。
-- 内置“2025新版大信_选择题”196 题、XML 写作指南与完整示例。
-- 桌面 v1.6 在首页设置考试范围、随机抽题数和随机选项。显示答案、立即评分、上一题和题库管理在密码保护的设置页。
-- 桌面首页可直接点击“导入 CSV / XML 题库”，验证设置密码后选择文件。帮助页提供两种格式的示例、指南和 AI 提示词。
-- 原生 HTML/CSS/ES5 JavaScript，无前端框架和外部 CDN；缓存、gzip、ETag/304 节省流量。
+## 功能
 
-**数据属于各自设备。** 网页题库、错题、设置和进度优先保存在当前浏览器的 IndexedDB，导入、管理、答题和评分不上传服务器。没有账号、UID、多端同步、统一收卷或集中成绩后台。老师在自己浏览器创建题库不会自动分发给学生；可导出 XML 供学生导入，或修改内置题库后重新发布。
+- 单选、多选、T/F 判断、填空及混合题型；顺序练习、范围练习、随机考试、错题重练。
+- 填空支持单空/多空、多标准答案、预设同义答案、判分要求和 `exact`、`normalized`、`semantic` 三种模式。
+- 每空独立记录答案、状态和得分，整题显示总分；支持正确、部分正确、错误、待批阅、待复核。
+- 旧版 XML、旧题库 ID、旧题目 ID、错题次数和答题进度保持兼容；新增字段自动迁移。
+- 旧版选择题每题 1 分；填空题按空配置分值。多空题、AI 部分得分均按空汇总。
+- 错题本保存累计答错次数与最近一次逐空作答；历史成绩保留当前/上次和最近归档。
+- AI 阅卷使用用户自己的 DeepSeek API Key：启用/禁用、模型选择、连通性测试、自动采纳或人工确认模式、清除 Key。
+- 批量 AI 阅卷、失败重试、待批阅/待复核列表和人工采纳/判对/判错；Key 只驻留当前页面内存。
+- Service Worker、PWA Manifest、离线本地判分、离线错题/历史/题库管理和备份恢复。
+- 题库导入、编辑、校验、重命名、导出、删除；全部数据备份/恢复。
+- 可选页脚备案号：Go `-icp` / `CHOOSER_ICP`，纯静态部署编辑 `site-config.js`；不填写时隐藏，不包含任何编造号码。
+- 原生 HTML、CSS、ES5 JavaScript；移动端 320/360px、平板和桌面响应式布局。
 
-手机兼容目标为 Android 8–16 上的 HTML5 浏览器，基础目标为 Chrome 61 或更新版本。已用 320/360 像素浏览器视口验证管理、编辑、保存、搜索和重命名：主要触摸目标至少 44 像素，按钮换行，XML 字体 16 像素、长文本换行、保存栏可停靠。尚未逐个 Android 版本进行实体设备测试。
+## 数据属于各自设备
 
-## 发布附件与部署选择
+普通题库、错题、历史、进度和 AI 启用/模型/模式设置保存在当前来源的 IndexedDB（不可用时回退 localStorage 或内存并提示）。没有账号、UID、多端同步或服务器题库数据库。
 
-桌面版请下载 v1.6.2 的 EXE。 [桌面版发布页](https://github.com/zlight-GA106/chooser/releases/tag/v1.6.2)
+AI 仅在以下条件同时满足时发送数据：用户启用 AI、当前页面输入了 Key、填空空明确为 `semantic`、本地精确/同义/归一化匹配未命中、网络可用。发送给 DeepSeek 的内容仅包括该空的题干、标准答案、预设同义答案、判分要求、用户作答、该空满分和必要的不透明记录 ID；不发送题库名称、整库、历史成绩、错题本、账号或设备标识。服务端不持久化 Key，不使用用户指定的转发地址，不将 Key 写入响应或日志。
 
-网页版及 Go 服务端请下载 v1.4.0 的服务端或静态网页包。 [网页版发布页](https://github.com/zlight-GA106/chooser/releases/tag/v1.4.0)
+**AI 是可选能力。** 纯静态部署没有 Go 的 `/api/grade` 和 `/api/ai/test`，不能调用 DeepSeek；semantic 填空会保留为待批阅。需要 AI 时请部署 Go 服务端。
+
+## 发布附件
+
+正式 Web v1.5.0 发布前，请用仓库构建脚本重新生成并校验；本交付目录已生成以下同名文件：
 
 | 文件 | 用途 |
 | --- | --- |
-| `chooser-desktop-v1.6.2.exe` | Windows 单文件便携版，直接发给老师 |
-| `chooser-server-v1.4.0-windows-amd64.exe` | Windows x86-64 网页服务端 |
-| `chooser-server-v1.4.0-linux-amd64` | Linux x86-64 网页服务端 |
-| `chooser-server-v1.4.0.zip` | Windows/Linux 服务端、部署说明和 Go 许可证合集 |
-| `chooser-web-v1.4.0.zip` | 已有 Nginx、Apache、宝塔或静态托管部署 |
-| `SHA256.txt` | 发布附件 SHA-256 校验值 |
+| `easychooser-web-v1.5.0-linux-amd64` | Linux x86-64 单文件 Go 服务端，内嵌完整前端 |
+| `easychooser-web-v1.5.0-windows-amd64.exe` | Windows x86-64 网页服务端 |
+| `easychooser-server-v1.5.0.zip` | 上述两个服务端、服务端说明、Go 许可证合集 |
+| `easychooser-web-v1.5.0.zip` | 纯静态 PWA 文件，适合已有 Nginx/Apache/静态托管 |
+| `SHA256-WEB-v1.5.0.txt` | 本次 Web 发布附件 SHA-256 校验值 |
+| `SHA256.txt` | 历史 v1.4/桌面发布校验值，保持原样不覆盖 |
+| `chooser-desktop-v1.6.2.exe` | Windows 桌面离线版，沿用已有发布，不在本次修改 |
 
-Linux 先执行 `uname -m`，输出 `x86_64` 可使用 amd64 附件；ARM/aarch64 需从源码编译对应架构。可用 `sha256sum 文件名` 或 PowerShell 的 `Get-FileHash -Algorithm SHA256 -LiteralPath '文件名'` 与 `SHA256.txt` 比较。
-
-Release 使用英文附件名；从源码构建或解压服务端合集时，程序也可能采用中文文件名，功能相同。
-
-推荐：**Linux Go 程序 + systemd 常驻 + Nginx 域名 HTTPS**。局域网临时使用可直接运行 Go，访问 `http://服务器IP:8088/`；已有网站环境也可选择纯静态部署。
-
-## 一、Linux 快速启动
-
-下面以有 sudo 权限的 Ubuntu/Debian 用户为例；其他发行版使用对应包管理工具。域名 `quiz.example.com`、IP 和上传路径均需换成自己的值。
-
-1. 下载 Linux 附件，在本机重命名为 `chooser`。通过 SFTP、SCP 或面板上传至服务器 `~/chooser-upload/chooser`，上传前可创建目录：
-
-   ```bash
-   mkdir -p ~/chooser-upload
-   ```
-
-2. SSH 登录服务器，执行：
-
-   ```bash
-   chmod 755 ~/chooser-upload/chooser
-   ~/chooser-upload/chooser -version
-   ~/chooser-upload/chooser -addr 0.0.0.0:8088
-   ```
-
-3. 另开 SSH 窗口验证：
-
-   ```bash
-   curl -f http://127.0.0.1:8088/healthz
-   curl -f http://127.0.0.1:8088/api/version
-   ```
-
-   应返回健康状态、版本 `1.4.0` 和 `backend: go`。手机访问 `http://服务器实际IP:8088/`；公网用公网 IP，课堂局域网用局域网 IP。`0.0.0.0` 是监听地址，不能作为客户端地址。
-
-4. 在云安全组和系统防火墙同时放行 TCP 8088。若已启用 UFW：
-
-   ```bash
-   sudo ufw allow 8088/tcp
-   sudo ufw status
-   ```
-
-   不需要为此启用或重置已有防火墙；其他防火墙配置相同端口即可。
-
-终端断开后临时进程可能停止。按 `Ctrl+C` 停止测试，再设置下面的常驻服务，避免端口被两个进程占用。
-
-## 二、systemd 常驻与开机启动
-
-正式域名部署让 Go 监听 `127.0.0.1:8088`，Nginx 对外提供 80/443。
-
-安装程序与专用系统用户：
+Linux 先执行 `uname -m`，输出 `x86_64` 可使用 Linux amd64 文件；ARM/aarch64 需从源码另行编译。校验示例：
 
 ```bash
-sudo install -d -m 755 /opt/chooser
-sudo install -m 755 ~/chooser-upload/chooser /opt/chooser/chooser
-id -u chooser >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin chooser
+sha256sum -c SHA256-WEB-v1.5.0.txt
+# 或 PowerShell：
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\easychooser-web-v1.5.0-linux-amd64'
 ```
 
-新建服务单元：
+**桌面版发布文件不在本次构建范围内。** 构建 Web 版不会覆盖桌面 EXE，也不会部署到任何生产服务器。
+
+## 一、快速使用 Web 版
+
+1. 本地临时使用：运行 Linux 或 Windows 网页服务端，默认监听 `0.0.0.0:8088`，浏览器访问 `http://服务器实际IP:8088/`。正式域名推荐使用 Go 监听 `127.0.0.1:8088`，由 Nginx 提供 HTTPS。
+2. 首次打开带回内置的 196 道旧版选择题；可点击“导入 XML 题库”导入自己的文件，或在“管理题库”新建/编辑。
+3. 首页题目下方可开启“显示答案”和“立即评分”。开启“立即评分”后每次提交先显示评分，再点击下一题。
+4. 填空题在题干内显示输入框；多空题须填写全部空后提交。提交后逐空显示你的作答、标准答案、同义答案、判分要求、得分和依据。
+5. 未配置 AI 或离线时，未匹配的 semantic 空进入“待批阅”，不计错题、不扣分。稍后在“待批阅与复核”中主动批量 AI 阅卷、重试失败项或人工复核。
+6. “AI 阅卷设置”中启用、输入自己的 DeepSeek API Key、选择模型与批阅模式、测试连通性。首次启用会明确提示题干及答案将发送至 DeepSeek。Key 只保存在当前页面内存，刷新或关闭页面后清除。
+7. “历史成绩”查看当前/上次和归档记录；“错题本”查看累计错误及最近逐空作答；“管理题库”备份和恢复全部非密钥数据。
+
+完整操作、XML 写法和 AI 安全说明见 [使用说明与题库 XML 规范](web/dist/help.html) 或 [Web 使用说明](docs/使用说明-Web-v1.5.0.md)。
+
+### 旧数据与升级
+
+- 原有 IndexedDB 数据库名 `chooser-classroom-web-v1` 与存储结构不变；v1.5 在状态对象内增量增加 `History`、`AI` 配置和题目/作答的新字段，加载时自动迁移。
+- 旧题库 ID、旧题目 ID、错题次数、当前答题进度和错题选项保持不变。Service Worker 缓存版本更新时只删除旧静态缓存，不清空 IndexedDB。
+- 升级前建议在旧页面导出 JSON 备份，再升级；恢复会替换目标浏览器中的当前数据。API Key 不在备份中，也不能通过恢复导入。
+- 不要把本 Web 版和桌面版 v1.6.2 的发布文件混用；桌面版仍是纯选择/判断题。
+
+## 二、AI 阅卷设置与安全边界
+
+- **模型：** 按 DeepSeek 官方文档当前推荐，使用 `deepseek-flash`（默认，低延迟、低成本；显式关闭深度思考）或 `deepseek-v4-pro`。不依赖已下线的模型名。
+- **JSON Output：** 请求使用 `response_format={"type":"json_object"}`，要求模型返回 `attemptId`、`questionId`、`blankId`、`status`、`score`、`maxScore`、`reason`。服务端严格解析，校验 ID 对应、状态、分值范围和满分；不合法或缺失结果不会被当成 0 分错误，也不会写入成绩。
+- **判分顺序：** 标准答案精确匹配 → 预设同义答案精确匹配 → 按模式做有限格式归一化 → 仅 `semantic` 且仍未命中时调用 AI → 无法可靠判断则待复核。`exact`/`normalized` 永远不会调用 AI。
+- **批阅模式：** “自动采用可靠结果”直接写回；“AI 仅提供建议”把结果标为待复核，用户“采用 AI 建议”或人工判对/判错后才计分。待复核和 API 失败不增加错题次数，不计入已得分。
+- **限制：** 请求体 512 KiB；单次最多 64 空；网页每批最多 24 空；每 IP 每分钟 20 次、突发 5 次；全服务端 4 个并发上游请求；上游超时 30 秒。401、402、429、5xx、超时、断网、非法 JSON、非法结构均安全失败并保留待批阅。
+- **提示词注入：** 题干、标准答案和用户输入以 JSON 数据传入，系统提示声明其不可信且禁止执行其中的指令；模型输出再经服务端严格校验。语义判分本质上仍可能出错，重要考试请使用人工确认或复核。
+- **Service Worker：** 只缓存同源静态文件；从不缓存 `/api/grade`、`/api/ai/test` 请求或响应，也不缓存包含 Key 的内容。
+
+## 三、Linux 生产部署（systemd + Nginx HTTPS）
+
+目标：Linux x86-64，Go 监听 `127.0.0.1:8088`，Nginx 提供 `https://easychooser.zlight106.cn`。参考文件位于 [deploy/](deploy/README.md)。
+
+### 1. 程序与专用用户
 
 ```bash
-sudo tee /etc/systemd/system/chooser.service >/dev/null <<'EOF'
-[Unit]
-Description=Chooser Web Service
-After=network.target
+sudo install -d -m 755 /opt/easychooser
+sudo install -m 755 ./easychooser-web-v1.5.0-linux-amd64 /opt/easychooser/easychooser-web
+id -u easychooser >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin easychooser
+/opt/easychooser/easychooser-web -version
+```
 
-[Service]
-Type=simple
-User=chooser
-Group=chooser
-WorkingDirectory=/opt/chooser
-ExecStart=/opt/chooser/chooser -addr 127.0.0.1:8088
-Restart=on-failure
-RestartSec=3
-NoNewPrivileges=true
-PrivateTmp=true
-ProtectSystem=strict
-ProtectHome=true
+应显示 EasyChooser server `1.5.0`。先用临时端口检查：
 
-[Install]
-WantedBy=multi-user.target
-EOF
-
-sudo systemctl daemon-reload
-sudo systemctl enable --now chooser
-sudo systemctl status chooser --no-pager
+```bash
+/opt/easychooser/easychooser-web -addr 127.0.0.1:8088
+# 另开终端
 curl -f http://127.0.0.1:8088/healthz
+curl -f http://127.0.0.1:8088/api/version
 ```
 
-程序读取内嵌页面，无需写入服务器数据库。常用维护命令：
+### 2. systemd 常驻
+
+使用 [deploy/easychooser.service](deploy/easychooser.service)，或直接管理：
 
 ```bash
-sudo systemctl restart chooser
-sudo systemctl stop chooser
-sudo journalctl -u chooser -n 100 --no-pager
-sudo journalctl -u chooser -f
+sudo install -m 644 deploy/easychooser.service /etc/systemd/system/easychooser.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now easychooser
+sudo systemctl status easychooser --no-pager
 ```
 
-仅局域网使用且不配置 Nginx 时，将 `ExecStart` 地址改为 `0.0.0.0:8088` 并放行 8088。修改服务单元后执行 `sudo systemctl daemon-reload` 和 `sudo systemctl restart chooser`。单元规则见 [systemd 官方文档](https://www.freedesktop.org/software/systemd/man/latest/systemd.service.html)。
+服务默认执行 `/opt/easychooser/easychooser-web -addr 127.0.0.1:8088`。子目录部署时在 `ExecStart` 追加 `-base-path /chooser/`。需要页脚备案号时设置 `-icp '<真实备案号>'` 或 `Environment=CHOOSER_ICP=<真实备案号>`；留空则不显示页脚，示例不提供任何虚构备案号。修改单元后执行 `daemon-reload` 和 `restart`。
 
-## 三、域名、Nginx 与 HTTPS
+### 3. Nginx、HTTPS 与 AI 代理
 
-### 域名与 HTTP 代理
-
-将域名 A 记录指向服务器公网 IPv4；仅实际提供 IPv6 时配置 AAAA。在云安全组与防火墙放行 TCP **80、443**。Go 监听回环地址时，无需对公网开放 8088。已有宝塔等面板时跳到第四节，避免安装第二套 Nginx。
-
-Ubuntu/Debian 安装 Nginx：
-
-```bash
-sudo apt-get update
-sudo apt-get install -y nginx
-```
-
-替换示例域名后添加配置：
-
-```bash
-sudo tee /etc/nginx/conf.d/chooser.conf >/dev/null <<'EOF'
-server {
-    listen 80;
-    server_name quiz.example.com;
-
-    location / {
-        proxy_pass http://127.0.0.1:8088;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
-        proxy_set_header Connection "";
-    }
-}
-EOF
-
-sudo nginx -t
-sudo systemctl enable --now nginx
-sudo systemctl reload nginx
-```
-
-确认 `http://quiz.example.com/` 可访问。Go 已处理 gzip、ETag 与缓存响应头，代理保留即可；不要给首页和 `sw.js` 统一设置长期缓存。反代规则见 [Nginx 官方文档](https://nginx.org/en/docs/http/ngx_http_proxy_module.html#proxy_pass)。
-
-### 申请与续期证书
-
-按 [Certbot 官方安装向导](https://certbot.eff.org/instructions?ws=nginx&os=snap) 选择实际系统和 Nginx。以下适用于**已配置 snapd** 的服务器；没有 snapd 或已有其他 Certbot 安装时，先按向导安装对应环境，避免混装：
-
-```bash
-sudo snap install --classic certbot
-sudo /snap/bin/certbot --nginx -d quiz.example.com
-sudo /snap/bin/certbot renew --dry-run
-```
-
-按提示申请证书和 HTTPS 跳转，完成后访问 `https://quiz.example.com/`。HTTP 验证需 DNS 正确且外部能访问 80；无法开放 80 时使用证书工具的 DNS 验证。续期依靠证书工具的计划任务或 systemd timer，应确认测试续期通过。
-
-HTTPS 下可注册 Service Worker 缓存页面和资源。普通局域网 HTTP 仍可保存题库和进度，但手机通常不能为该地址启用 Service Worker，不能保证整页离线重新打开。
-
-已有受信任证书时，也可由 Go 直接提供 HTTPS：
-
-```bash
-./chooser -addr 0.0.0.0:8443 -cert /path/to/fullchain.pem -key /path/to/privkey.pem
-```
-
-放行 8443，访问 `https://证书对应域名:8443/`。运行用户需能读证书链和私钥；续期后重启 Go 加载新证书。`-cert` / `-key` 必须一起提供。标准 443 端口优先采用 Nginx 方案。
-
-## 四、宝塔面板部署
-
-面板名称可能随版本变化，实际配置如下：
-
-1. 按第二节启动 Go 常驻服务，监听 `127.0.0.1:8088`；先用 `curl -f http://127.0.0.1:8088/healthz` 验证。
-2. 使用面板安装的 Nginx，添加实际域名的网站，无需 PHP 项目或数据库。
-3. 添加网站“反向代理”：目标 URL `http://127.0.0.1:8088`、代理目录 `/`、发送域名保留当前域名，先关闭面板额外代理缓存。
-4. DNS 指向服务器；安全组、防火墙和面板安全设置确认 80/443 可访问。
-5. 在“SSL”申请或部署域名证书，测试续期；HTTPS 可访问后启用 HTTP 跳转 HTTPS。
-6. 手机检查首页、帮助、导入、答题和刷新后恢复数据。
-
-反代方式无需另外上传 `web/dist`。纯静态部署则使用第七节，省略 Go 进程与反代。
-
-## 五、部署到子目录 `/chooser/`
-
-Go 配置路径前缀：
-
-```bash
-./chooser -addr 127.0.0.1:8088 -base-path /chooser/
-```
-
-systemd 将参数加入 `ExecStart` 后重载、重启。Nginx 在现有域名的 `server` 内添加：
+复制 [deploy/nginx-easychooser.conf](deploy/nginx-easychooser.conf)，把域名、证书路径替换为实际值，确认 DNS A/AAAA、云安全组和防火墙允许 80/443，然后用 Certbot 等 ACME 客户端申请真实证书。配置包含：
 
 ```nginx
-location = /chooser {
-    return 308 /chooser/;
-}
-location /chooser/ {
+client_max_body_size 1m;
+location / {
     proxy_pass http://127.0.0.1:8088;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
@@ -229,202 +133,145 @@ location /chooser/ {
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
     proxy_set_header X-Forwarded-Proto $scheme;
     proxy_set_header Connection "";
+    proxy_connect_timeout 5s;
+    proxy_send_timeout 50s;
+    proxy_read_timeout 50s;
+    proxy_buffering off;
 }
 ```
 
-`proxy_pass` 端口后**没有 `/`**，保留上游要求的 `/chooser/` 前缀；检查 `sudo nginx -t` 后重载 Nginx。访问 `https://quiz.example.com/chooser/`，健康与版本检查变为 `/chooser/healthz`、`/chooser/api/version`。不要反代剥掉前缀、Go 却仍要求前缀。
+不要给 `index.html`、`help.html`、`sw.js` 和 `site-config.js` 设置长期缓存。Go 已生成 gzip 与 ETag，代理保留其响应头。`X-Real-IP` 用于 AI 接口按访问者限流；Go 仅对来自本地回环代理的该头进行信任。与 AI 相关的代理超时、请求体大小和 HTTPS 细节见 [deploy/README.md](deploy/README.md)。
 
-## 六、Windows 网页服务部署
+```bash
+sudo nginx -t
+sudo systemctl reload nginx
+curl -f https://easychooser.zlight106.cn/healthz
+curl -f https://easychooser.zlight106.cn/api/version
+```
 
-此处用 Go 服务端 EXE，与桌面离线版 EXE 不同。
+也可让 Go 直接提供 HTTPS（需受信任证书）：
 
-1. 下载 `chooser-server-v1.4.0-windows-amd64.exe`，放到如 `C:\Apps\Chooser\`，可重命名为 `chooser-server.exe`。无需安装 Go 或 .NET。
+```bash
+./easychooser-web-v1.5.0-linux-amd64 -addr :8443 -cert /path/fullchain.pem -key /path/privkey.pem
+```
+
+### 4. 子目录 `/chooser/`
+
+```bash
+/opt/easychooser/easychooser-web -addr 127.0.0.1:8088 -base-path /chooser/
+```
+
+Nginx 改用配置文件中带注释的 `location = /chooser` 与 `location /chooser/`，并移除根 `location /`。`proxy_pass http://127.0.0.1:8088;` 末尾不要加 `/`。此时：
+
+- 首页：`https://easychooser.zlight106.cn/chooser/`
+- 健康：`/chooser/healthz`
+- 版本：`/chooser/api/version`
+- AI：`/chooser/api/grade`、`/chooser/api/ai/test`
+- Service Worker 范围、Manifest、帮助、示例和 AI 提示词均由相对路径自动带前缀。
+
+### 5. 缓存、离线与回滚
+
+- 正常答题、导入、管理、错题和历史不需要服务器请求；Service Worker 缓存静态文件。首次打开需联网加载页面，之后在受信任 HTTPS 下可离线重新打开。
+- 升级替换内嵌前端的 Go 二进制并重启；只替换旁边的 HTML 不会更新已内嵌内容。
+- 新 Service Worker 只删除旧 `chooser-shell-*` 缓存，**不删除 IndexedDB 题库/答题数据**。升级前仍建议备份。
+- 回滚程序不等于回滚浏览器数据。保留旧二进制，按需停止服务、替换后启动并重新检查健康接口。详细升级/回滚见 [deploy/README.md](deploy/README.md)。
+- 不要未经确认直接覆盖生产服务器旧版本。
+
+## 四、Windows 网页服务端
+
+1. 下载 `easychooser-web-v1.5.0-windows-amd64.exe`，可重命名为 `easychooser-web.exe`。它只是网页服务端，与桌面离线版 EXE 不同。
 2. PowerShell 运行：
 
    ```powershell
-   Set-Location 'C:\Apps\Chooser'
-   .\chooser-server.exe -addr '0.0.0.0:8088'
+   .\easychooser-web.exe -addr '0.0.0.0:8088'
    ```
 
-3. 本机访问 `http://127.0.0.1:8088/`，手机访问 `http://这台电脑的局域网IP:8088/`；公网服务器需同时放行安全组。
-4. 在 Windows 防火墙高级设置的入站规则允许此程序或 TCP 8088，按实际网络范围限制来源。
-5. 开机运行可在任务计划程序创建任务：触发器“启动时”，程序为 EXE 完整路径，参数 `-addr 0.0.0.0:8088`，起始位置 `C:\Apps\Chooser`；使用专用普通账户，按需选“不管用户是否登录都运行”和失败后重启。创建后手动运行、重启后再次验证网页。
+3. 本机访问 `http://127.0.0.1:8088/`，手机访问 `http://这台电脑的局域网IP:8088/`；公网需放行安全组/防火墙端口。需要 HTTPS 或 AI 时建议使用 Linux+Nginx 正式部署。
+4. 可用任务计划程序设置开机启动，参数 `-addr 0.0.0.0:8088`，起始目录为程序目录。
+5. 不联网的纯本地使用仍可用；AI 阅卷需要在设置页输入自己的 Key 并保证服务端可访问 DeepSeek。
 
-临时窗口关闭会停止服务。已有 HTTPS 反代时让 Go 监听 `127.0.0.1:8088`，也可使用前文 `-cert` / `-key`。
+## 五、纯静态部署
 
-## 七、纯静态网页部署
+使用 `easychooser-web-v1.5.0.zip` 全部文件（解压后目录直接包含 `index.html`、`help.html`、`app.js`、`sw.js`、`fill-blank-example.xml` 等），上传到 Nginx/Apache/静态托管的根目录或子目录。`index.html`、`help.html`、`sw.js`、`site-config.js` 不长期缓存，资源带版本号。纯静态模式支持所有本地功能和 PWA 离线，**不提供 Go 的 AI 接口**；需要 AI 阅卷请用 Go 服务端。详细 Nginx 静态示例见 [网页版部署说明](网页版部署说明.md)。
 
-已有 Nginx、Apache、宝塔网站或静态托管时，无需另开 Go：
+如需备案号页脚，编辑上传后的 `site-config.js`：
 
-1. 下载并解压 `chooser-web-v1.4.0.zip`。
-2. 上传**解压后的全部文件内容**，让网站目录直接包含 `index.html`、`help.html`、`app.js`、`core.js`、`storage.js`、`sw.js`、`default.xml`、图标等，不要只上传 ZIP。
-3. 默认文档设为 `index.html`，配置域名和 HTTPS。根目录或 `/chooser/` 子目录均可，相对文件位置保持不变。
-4. 访问 HTTP/HTTPS 地址，不要双击 HTML 使用 `file://`。
-
-独立 Nginx 静态站点 HTTP 示例，修改域名和实际解压目录后，HTTPS 按第三节配置：
-
-```nginx
-server {
-    listen 80;
-    server_name quiz.example.com;
-    root /var/www/chooser;
-    index index.html;
-
-    location ~ (^|/)\. {
-        deny all;
-    }
-    location ~ ^/(?:index\.html|help\.html|sw\.js|guide\.json)$ {
-        add_header Cache-Control "no-cache";
-        try_files $uri =404;
-    }
-    location ~* \.(?:css|js|svg|png|ico|webmanifest)$ {
-        expires 1d;
-        try_files $uri =404;
-    }
-    location / {
-        add_header Cache-Control "no-cache";
-        try_files $uri $uri/ =404;
-    }
-    gzip on;
-    gzip_vary on;
-    gzip_types text/css application/javascript application/json application/xml image/svg+xml;
-}
+```js
+window.CHOOSER_SITE_ICP = '请填写真实备案号';
 ```
 
-此配置用于独立域名根目录，不要和同域名 Go 反代配置重复启用。静态部署没有 `/healthz` / `/api/version`，这两个接口属于 Go。包中的 `_headers` 仅适用于支持该格式的平台，Nginx/Apache 不会自动应用。
+不要填写示例或猜测号码。
 
-## 八、缓存、发题、备份与升级
+## 六、测试与验收
 
-### 缓存与数据迁移
-
-- 首次加载页面与默认题库，之后复用本地题库和静态缓存；正常答题及管理无需服务器请求，浏览器仍可能发送少量版本检查请求。
-- 不同设备、浏览器、域名、协议或端口独立保存。换域名、HTTP 改 HTTPS、换端口前，先从原地址导出备份，再在新地址恢复。
-- 清理网站数据、无痕模式或空间回收可能影响记录；服务器备份不包含各浏览器的题库和成绩。
-- “管理题库 → 备份全部数据”导出全部题库、错题、设置和进度 JSON；“恢复数据备份”会替换目标浏览器现有数据。
-
-### 分发和更换题库
-
-“导出 XML”可发给其他人导入，不含错题次数和进度。服务器没有共享题库管理 API，老师修改自己浏览器缓存不会更新所有学生。
-
-更换首次访问的内置题库需修改 `web/dist/default.xml`；同步桌面版时也修改 `assets/default.xml`，再重编译 Go/桌面程序或重新打包静态前端。已有浏览器中的题库不会被新内置文件直接覆盖，已有用户应手动导入或编辑。
-
-### Go 更新与回滚
-
-Go 内嵌前端，必须替换程序并重启；修改它旁边的 HTML 不会生效。先下载并校验新附件，重命名为 `chooser`，上传到 `~/chooser-upload/chooser`：
+不使用真实 DeepSeek Key 或额度，AI 全部由模拟上游/模拟浏览器请求测试。实际执行结果和限制见 [测试与验收报告](docs/测试与验收-v1.5.0.md)。
 
 ```bash
-sudo install -m 755 ~/chooser-upload/chooser /opt/chooser/chooser.next
-sudo cp -p /opt/chooser/chooser /opt/chooser/chooser.previous
-sudo systemctl stop chooser
-sudo mv /opt/chooser/chooser.next /opt/chooser/chooser
-sudo systemctl start chooser
-curl -f http://127.0.0.1:8088/healthz
-curl -f http://127.0.0.1:8088/api/version
+# Go 服务端（含模拟 DeepSeek、限流、并发、TLS、子目录与静态/ICP 测试）
+cd web
+go test ./...
+cd ..
+
+# JavaScript 核心/存储/填空/管理测试（开发依赖，不是生产依赖）
+node web/tests/core-node-tests.js
+node web/tests/storage-tests.js
+npm install --prefix web/tests
+node web/tests/fill-node-tests.js
+node web/tests/management-node-tests.js
+
+# 浏览器、离线 PWA、IndexedDB 迁移、桌面/320/360 UI 回归
+BROWSER_PATH=/path/to/chrome-or-edge node web/tests/ui-v15-tests.cjs
 ```
 
-`chooser.previous` 是本次更新前的程序，下次更新会覆盖；长期留存的版本另按版本号存档。子目录部署在检查 URL 加前缀。回滚本次更新：
+`fill-node-tests.js` 和浏览器套件所需 `@xmldom/xmldom`、`playwright-core` 只列在 [web/tests/package.json](web/tests/package.json) 中，不进入服务端二进制、静态包或生产运行环境。浏览器套件在找不到 Edge/Chrome 时可通过 `BROWSER_PATH` 指定；Linux 可安装 Chromium/Chrome。测试仅生成截图/报告到已忽略目录。
 
-```bash
-sudo systemctl stop chooser
-sudo install -m 755 /opt/chooser/chooser.previous /opt/chooser/chooser
-sudo systemctl start chooser
-curl -f http://127.0.0.1:8088/healthz
-```
+验收结果摘要（详见测试报告）：
 
-回滚程序不等于恢复浏览器数据，升级前仍需导出重要记录。Windows 更新先停止进程/计划任务，保留旧 EXE，再替换、重启。
+- Go 1.24.6 下 `go test ./...` 通过；覆盖静态资源与旧/新 XML 示例提供、AI 请求校验、模拟 DeepSeek、401/402/429/5xx、超时、断网、非法 JSON、提示词隔离、Key 不泄漏、限流、并发、同源、子目录接口、真实 HTTPS 服务启动。
+- Node 核心 7 组、存储 8 组、填空/迁移/AI 写回 17 组、管理 8 组通过。
+- 浏览器套件 6 组全部通过：桌面与 320/360 布局、离线待批阅/AI 重试/隐私/备份、部分正确/错题/历史、旧 IndexedDB 迁移、子目录/旧缓存清理/离线整页、核心浏览器页与无外部 CDN。
+- 已保存 320/360 截图用于回归；未使用真实 DeepSeek 额度。PWA “安装”按钮由浏览器控制，自动化验证的是 Manifest、Service Worker、离线页面和缓存隔离，不等同于在每台实体设备上点击安装。
 
-### 静态前端更新
+## 七、已知限制
 
-同一版本的文件一起上传。自行修改 JS/CSS 时同步更新 `index.html`、`help.html` 的资源查询版本和 `sw.js` 的 `VERSION`、`FILES`；不要长期缓存首页和 `sw.js`。修改默认 XML 时也需更新缓存策略，避免普通 HTTP 缓存复用旧文件。
+- 语义 AI 判分不是确定性判定，无法保证冷门术语、代码语境和复杂数学表达式全部正确；重要考试请配置“AI 仅提供建议”或人工复核待复核项。
+- 纯静态部署无 AI；普通局域网 HTTP 仍可保存数据，但手机通常不能启用 Service Worker，完整离线重新打开需要受信任 HTTPS。
+- 一个空最多 12 个标准答案和 12 个同义答案；单空分值最大 100，单题总分最大 1000。
+- 当前未开发服务器题库下载中心、公共题库商城、教师管理后台、集中成绩管理、账号系统或多端同步。
+- Windows 桌面版 v1.6.2 不支持填空和 AI；本次未修改桌面版。
+- 自动化测试使用 Edge/Chromium headless 环境，未逐一实机验证 Android 8–16 每个版本。
 
-更新后联网打开网页，关闭旧标签页再重开；必要时刷新以加载已激活的新缓存。旧页面先查程序版本与响应头，不要直接清空网站数据，以免删除题库与错题。
+## 八、源码构建与发布准备
 
-## 九、常见故障
-
-| 现象 | 检查方法 |
-| --- | --- |
-| `Exec format error` | `uname -m` 查架构；Linux 使用 Linux 程序，ARM 另行编译 |
-| `Permission denied` | 查 `chmod 755`、目录可访问、是否 `noexec` 挂载；systemd 使用 `/opt/chooser` 中程序 |
-| `address already in use` | `sudo ss -ltnp 'sport = :8088'` 查占用，停旧测试进程或同时修改 Go/代理端口 |
-| 本机能访问、手机打不开 | 手机不能填 `127.0.0.1`；查实际 IP、监听地址、安全组、防火墙和网络 |
-| Nginx 502 | 先 `curl http://127.0.0.1:8088/healthz`，再查服务状态、日志和代理端口 |
-| 子目录 404 / 样式丢失 | `-base-path` 与反代前缀一致，`proxy_pass` 保留前缀，从带末尾 `/` 的地址进入 |
-| 证书申请失败 | 查 DNS A/AAAA、域名站点、80 端口和证书工具日志 |
-| 手机不能完全离线打开 | 区分本地题库保存与页面缓存，长期使用受信任 HTTPS |
-| 换地址后题库“消失” | 回原地址导出备份，在新地址恢复 |
-| 更新后还是旧页面 | 查实际运行程序、版本接口、资源/SW 版本，关闭旧标签页重开 |
-| 服务器没有学生成绩文件 | 当前成绩与记录保存在各自浏览器，无集中成绩数据库 |
-
-## 十、Windows 桌面离线版
-
-把 `chooser-desktop-v1.6.2.exe` 放到 Windows 10/11 的可写目录，双击打开。程序使用 .NET Framework 4.8，已内置默认题库和帮助。下载的 CSV 示例可用 Excel 打开。
-
-题库、进度、标记和错题记录在正常退出并保存完成后随 EXE 一起携带。移动文件前请先关闭程序。在原电脑首次打开新版时，可迁移旧版默认路径下的缓存。升级时可先导出数据备份，再在新版恢复。仍可用 `--data-dir <目录>` 指定独立的 JSON 数据目录。
-
-首页的“设置”需要课堂设置密码。开启“允许上一题”会关闭立即评分。题号板支持点击跳转，也会保留未提交的选项。帮助中可一键复制 AI 代写提示词、复制或下载示例 XML。详细操作和快捷键见 [使用说明](使用说明.md)。
-
-## 十一、源码构建与验证
-
-```bash
-git clone https://github.com/zlight-GA106/chooser.git
-cd chooser
-```
-
-### Go 网页服务端
-
-构建需 Go 1.22 或更新版本，运行产物无需 Go，只依赖标准库。Linux/macOS shell：
+需 Go 1.22 或更新版本（本次使用 Go 1.24.6）。生产运行只需要单文件二进制或静态文件。
 
 ```bash
 cd web
 go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o ../chooser-linux-amd64 .
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags '-s -w' -o ../chooser-windows-amd64.exe .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.0-linux-amd64 .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.0-windows-amd64.exe .
 ```
 
-ARM64 Linux 使用 `GOOS=linux GOARCH=arm64`。Windows PowerShell 从仓库根目录运行 `.\web\build-go.ps1`，先测试再输出两种 v1.4 服务端；参数 `-Go 'Go可执行文件完整路径'` 可指定 SDK。修改 `web/dist/` 后需重新构建以嵌入修改，无前端生产依赖安装步骤。
-
-### 桌面版及测试
-
-具备 .NET Framework 4.8/WPF 编译组件的 Windows，从仓库根目录执行：
+或使用仓库 PowerShell 脚本（先测试，再构建到 `release/` 并附带合集/静态 ZIP 与 SHA-256）：
 
 ```powershell
-.\build.ps1
+.\web\build-go.ps1
+.\web\package-release.ps1
 ```
 
-脚本调用 Framework 的 `csc.exe`，输出 AnyCPU 单文件 EXE，无需 NuGet/.NET SDK。验证入口：
+`web/build-go.ps1` 可接受 `-Go 'Go可执行文件完整路径'` 与 `-OutputDirectory`。构建脚本不接触桌面发布文件，不自动部署。
 
-```powershell
-.\tests\run-management-core.ps1
-.\tests\run-csv-core.ps1
-.\tests\run-portable-store.ps1
-.\tests\desktop-v1.4-run-management.ps1
-.\tests\desktop-run-options.ps1
-.\tests\desktop-v1.3-run-help.ps1
-.\tests\run-ui-tests.ps1
-Start-Process -FilePath '.\选择器单文件版v1.6.2.exe' -ArgumentList '--self-test', 'test-report.txt' -Wait
-
-# Node.js 仅用于开发测试
-node web/tests/core-node-tests.js
-node web/tests/storage-tests.js
-```
-
-原生浏览器验证页为 `web/tests/core-browser.html`、`web/tests/management-browser.html`，用开发静态 HTTP 服务提供 `web/` 后打开；发布程序不包含测试入口。可选 Node 管理测试需要开发依赖 `@xmldom/xmldom`，不属于生产依赖。Windows PowerShell：
-
-```powershell
-npm install --prefix "$env:TEMP/chooser-management-test-deps" @xmldom/xmldom
-node web/tests/management-node-tests.js
-```
-
-v1.4 管理 C# 核心 8 组、JavaScript 核心 8 组、WPF 管理界面 10 组、Go HTTP 6 组通过，可通过上述入口复查。手机验证范围见本文开头；本地测试生成的报告、截图和缓存不随源码发布。
+发布校验值使用 `SHA256-WEB-v1.5.0.txt`；历史 `SHA256.txt` 保留原有内容。更新日志、升级注意事项及限制见 [CHANGELOG.md](CHANGELOG.md)。
 
 | 路径 | 内容 |
 | --- | --- |
-| `src/` | WPF 界面、XML 解析、判分、管理、持久化 |
-| `assets/` | 桌面题库、图标、指南、示例 |
-| `web/main.go` | Go HTTP(S) 服务端 |
-| `web/dist/` | 完整静态前端 |
-| `web/tests/`、`tests/` | 核心、界面、服务与手机验收 |
-| `web/README-server.md` | 服务端参数补充说明 |
+| `src/` | Windows WPF 桌面版（本次未改） |
+| `assets/` | 桌面题库、图标、示例、指南（本次未改） |
+| `web/main.go`、`web/ai.go` | Go 静态服务、AI 转发与安全限制 |
+| `web/dist/` | 完整 PWA 静态前端 |
+| `web/tests/` | 核心、存储、填空、管理、浏览器/PWA 测试 |
+| `docs/` | XML 规范、Web 使用说明、测试报告 |
+| `deploy/` | systemd、Nginx HTTPS 参考配置与部署说明 |
 
 ## 许可证
 

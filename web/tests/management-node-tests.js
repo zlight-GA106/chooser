@@ -2,7 +2,9 @@
 // Test dependency is intentionally outside the application. Native browser testing
 // uses management-browser.html and requires no third-party package at all.
 var fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
-var domPath = process.env.CHOOSER_TEST_DOM || path.join(os.tmpdir(), 'chooser-management-test-deps/node_modules/@xmldom/xmldom');
+var domCandidates = [process.env.CHOOSER_TEST_DOM, path.join(__dirname, 'node_modules/@xmldom/xmldom'), path.join(os.tmpdir(), 'chooser-management-test-deps/node_modules/@xmldom/xmldom')];
+var domPath = domCandidates.find(function (candidate) { return candidate && fs.existsSync(candidate); });
+if (!domPath) throw new Error('缺少开发测试依赖 @xmldom/xmldom，请先在 web/tests 运行 npm install。');
 var dom = require(domPath), NativeParser = dom.DOMParser;
 var sandbox = { console: console, XMLSerializer: dom.XMLSerializer, DOMParser: function () {} };
 sandbox.DOMParser.prototype.parseFromString = function (xml, type) {

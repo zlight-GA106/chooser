@@ -1,0 +1,14 @@
+{
+  "name": "easychooser-web-tests",
+  "private": true,
+  "version": "1.5.0",
+  "description": "Development-only browser and core test dependencies for EasyChooser Web. Not used by the production server or PWA.",
+  "scripts": {
+    "test:core": "node core-node-tests.js && node storage-tests.js && node fill-node-tests.js",
+    "test:ui": "node ui-v15-tests.cjs"
+  },
+  "devDependencies": {
+    "@xmldom/xmldom": "^0.9.12",
+    "playwright-core": "^1.66.1"
+  }
+}

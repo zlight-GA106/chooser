@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>EasyChooser 测试数据播种</title></head>
+<body><h1>测试数据播种页</h1><p>仅由自动化测试使用，不包含在生产包中。</p><script>
+(function () {
+  'use strict';
+  window.seedLegacyState = function () {
+    return new Promise(function (resolve, reject) {
+      var request = indexedDB.open('chooser-classroom-web-v1', 1);
+      request.onupgradeneeded = function () {
+        var db = request.result;
+        if (!db.objectStoreNames.contains('banks')) db.createObjectStore('banks', { keyPath: 'Id' });
+        if (!db.objectStoreNames.contains('meta')) db.createObjectStore('meta', { keyPath: 'Key' });
+      };
+      request.onerror = function () { reject(request.error); };
+      request.onsuccess = function () {
+        var db = request.result;
+        var transaction = db.transaction(['banks', 'meta'], 'readwrite');
+        var bank = {
+          Id: 'legacy-bank', Name: 'v1.4 旧版迁移题库', ImportedAt: '2026-01-01T00:00:00.000Z',
+          Xml: '<quiz title="v1.4 旧版迁移题库"><question><text>旧版题目仍可作答</text><option id="A">对</option><option id="B">错</option><answer>A</answer><explanation>旧版解析保留。</explanation></question></quiz>',
+          Questions: [{ Id: 'legacy-question', Number: 1, Text: '旧版题目仍可作答', Explanation: '旧版解析保留。', Options: [{ Id: 'A', Text: '对' }, { Id: 'B', Text: '错' }], Answers: ['A'] }]
+        };
+        var meta = {
+          Key: 'current', BankOrder: ['legacy-bank'],
+          State: {
+            SelectedBankId: 'legacy-bank', Dark: false, Zoom: 1, ShowAnswers: false, ImmediateScoring: false,
+            Wrongs: [{ BankId: 'legacy-bank', QuestionId: 'legacy-question', Count: 3, LastSelected: ['B'], LastAt: '2026-01-02T00:00:00.000Z' }],
+            Active: { BankId: 'legacy-bank', Mode: '顺序练习', QuestionIds: ['legacy-question'], Attempts: [{ QuestionId: 'legacy-question', Selected: ['B'], Correct: false }], Position: 1, Draft: [], Completed: true, FeedbackPending: false }
+          }
+        };
+        transaction.objectStore('banks').clear();
+        transaction.objectStore('banks').put(bank);
+        transaction.objectStore('meta').clear();
+        transaction.objectStore('meta').put(meta);
+        transaction.onerror = function () { reject(transaction.error); };
+        transaction.oncomplete = function () { db.close(); resolve(true); };
+      };
+    });
+  };
+  window.seedOldCache = function () {
+    var stale = new URL('../index.html', location.href).href;
+    return caches.open('chooser-shell-1.4.1').then(function (cache) {
+      return cache.put(new Request(stale), new Response('old v1.4 shell', { headers: { 'Content-Type': 'text/html' } }));
+    }).then(function () { return true; });
+  };
+}());
+</script></body></html>

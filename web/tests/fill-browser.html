@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><title>EasyChooser 填空与 AI 核心浏览器验证</title><meta name="viewport" content="width=device-width,initial-scale=1"><style>body{font:16px/1.7 sans-serif;padding:20px;background:#f0f4f8;color:#172338}pre{white-space:pre-wrap}</style></head>
+<body><h1>EasyChooser 填空与 AI 核心浏览器验证</h1><pre id="results">正在验证…</pre>
+<script src="../dist/core.js"></script><script src="fill-tests.js"></script><script>
+(function () {
+  'use strict';
+  function finish(result) { window.__FILL_TEST_RESULTS__ = result; document.getElementById('results').textContent = JSON.stringify(result, null, 2); }
+  var request = new XMLHttpRequest(); request.open('GET', '../dist/fill-blank-example.xml', true);
+  request.onerror = function () { finish({ done: true, passed: 0, failures: ['无法读取 fill-blank-example.xml'], tests: [] }); };
+  request.onload = function () {
+    if (request.status !== 200) { finish({ done: true, passed: 0, failures: ['读取 fill-blank-example.xml 失败：' + request.status], tests: [] }); return; }
+    try { finish(runFillTests(window.ChooserCore, request.responseText)); }
+    catch (error) { finish({ done: true, passed: 0, failures: [String(error && error.stack || error)], tests: [] }); }
+  };
+  request.send();
+}());
+</script></body></html>

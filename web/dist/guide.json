@@ -1,51 +1,58 @@
 {
-  "Title": "题库 XML 写作指南",
-  "Version": "1.4.0",
+  "Title": "EasyChooser 使用说明与题库 XML 规范",
+  "Version": "1.5.0",
   "ExampleFile": "example.xml",
+  "FillBlankExampleFile": "fill-blank-example.xml",
+  "AIPromptFile": "ai-prompt.txt",
   "Sections": [
     {
-      "Title": "1. 创建一个 XML 题库",
-      "Text": "用纯文本编辑器新建文件，以 UTF-8 编码保存为 .xml。根节点必须是 <quiz>，每道题使用一个 <question>。点击“下载示例 XML”可得到一份包含单选、多选和判断题的完整题库，修改后即可导入。",
-      "Code": "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<quiz title=\"我的题库\">\n  <question type=\"multiple_choice\" score=\"1\">\n    <text>2 + 2 等于多少？</text>\n    <option id=\"A\">3</option>\n    <option id=\"B\">4</option>\n    <answer>B</answer>\n    <explanation>2 + 2 = 4。</explanation>\n  </question>\n</quiz>"
-    },
-    {
-      "Title": "2. 题库名称与题干",
-      "Text": "<quiz> 的 title 属性可选；不填写时使用 XML 文件名作为题库名。每题必须有非空的 <text> 题干，也可使用兼容标签 <prompt>。推荐统一使用 type=\"multiple_choice\"；单选、多选和 T/F 判断题都使用这个类型，程序根据正确答案和选项判断显示方式。题号按文件内的题目顺序从 1 开始生成，无需手写题号属性。",
-      "Code": "<quiz title=\"计算机基础\">\n  <question type=\"multiple_choice\">\n    <text>题目正文写在这里。</text>\n    <!-- 继续填写选项与答案 -->\n  </question>\n</quiz>"
-    },
-    {
-      "Title": "3. 编写选项",
-      "Text": "每题至少两个非空的 <option>。每个选项必须有唯一、非空的 id，常用 A、B、C、D，也支持 T/F 或自定义编号。导入时 id 与答案不区分大小写。id 不要包含空格、逗号、分号、顿号、斜线、竖线或加号等答案分隔符。不要在同一道题里重复使用相同 id。",
-      "Code": "<option id=\"A\">选项一</option>\n<option id=\"B\">选项二</option>\n<option id=\"C\">选项三</option>\n<option id=\"D\">选项四</option>"
-    },
-    {
-      "Title": "4. 单选与多选答案",
-      "Text": "<answer> 填选项 id，不能填选项正文。单选如 B；多选推荐写 A,C，也支持单字符 id 连写 AC。自定义多字符 id 应使用逗号分隔，例如 ITEM1,ITEM3。所有答案必须完整匹配已有选项。多选按集合完全一致判分，漏选、多选均不得分。",
-      "Code": "<!-- 单选 -->\n<answer>B</answer>\n\n<!-- 多选：两种写法等价 -->\n<answer>A,C</answer>\n<answer>AC</answer>"
-    },
-    {
-      "Title": "5. 判断题",
-      "Text": "判断题使用两个选项 T 和 F，并在 <answer> 填写正确选项的 id。不要只在题干里写“正确 / 错误”而省略选项。",
-      "Code": "<question type=\"multiple_choice\">\n  <text>地球是一颗行星。</text>\n  <option id=\"T\">正确</option>\n  <option id=\"F\">错误</option>\n  <answer>T</answer>\n</question>"
-    },
-    {
-      "Title": "6. 可选解析与每题分值",
-      "Text": "可以加入 <explanation>，兼容标签为 <analysis>。未填写解析也能正常答题。开启“显示答案”时会展示答案与解析；开启“立即评分”时提交后展示本题得分。所有题目固定每题 1 分，XML 的 score 属性不会改变计分；建议写 score=\"1\" 或直接省略。暂不支持填空题。",
-      "Code": "<answer>B</answer>\n<explanation>这里说明为什么 B 正确。</explanation>"
-    },
-    {
-      "Title": "7. 特殊字符、CDATA 与编码",
-      "Text": "正文中的 & 写成 &amp;，小于号 < 写成 &lt;，大于号可写成 &gt;。属性值使用双引号时，内部双引号写成 &quot;；单引号可写成 &apos;。也可用 CDATA 包住包含大量特殊字符的题干或解析，但内容中不能直接包含 CDATA 的结束标记 ]]>。优先使用 UTF-8，文件实际编码应与 XML 声明一致。",
-      "Code": "<text>判断：3 &lt; 5 且 A &amp; B 有意义。</text>\n\n<!-- 与上面的转义方式二选一 -->\n<text><![CDATA[判断：3 < 5 且 A & B 有意义。]]></text>"
-    },
-    {
-      "Title": "8. 导入前检查",
-      "Text": "检查根节点是否为 <quiz>；每道题是否有题干、至少两个选项及有效答案；选项 id 是否重复；开始与结束标签是否配对；& 等特殊字符是否转义；文件是否保存为真正的 .xml 而非 .xml.txt。导入报错会指出题号，格式损坏时还会尽量提示 XML 行号。只要有不合法题目，整个文件会拒绝导入，修正后重新导入即可。",
+      "Title": "1. 快速开始与离线使用",
+      "Text": "首次打开会载入内置的 196 道旧版选择题，题库 ID 与题目 ID 保持不变。选择题库、设置起止题号后开始答题，或使用随机考试。题库支持单选、多选、判断、填空及混合题型。HTTPS 下 Service Worker 缓存页面、脚本、样式、帮助、默认题库和示例；断网时仍可使用本地判分、错题、历史、题库管理和备份恢复。可在浏览器菜单安装为 PWA。",
       "Code": null
     },
     {
-      "Title": "9. 文件安全与保存",
-      "Text": "禁止在题库中使用 DTD、自定义实体或外部实体，也不要填写外部资源地址来引用题目。单个 XML 最多支持 32 MB。导入后题库和记录保存在当前设备；网页使用当前浏览器缓存，单文件版使用本机缓存。相同内容重复导入会使用已有题库；内容不同但同名的题库会分别保留。重要记录请在“管理题库”备份。",
+      "Title": "2. 选择题、判断题、导入与编辑",
+      "Text": "旧版 XML 完全兼容：根节点为 quiz，选择题使用 type=multiple_choice 或缺省 type。每题至少两个 option 和有效 answer；多选可写 A,C 或 AC；判断题常用 T/F。题库管理支持新建、导入、查询、分页、编辑并校验、重命名、导出、删除、备份和恢复。编辑时保留未改变题目的错题次数；影响进度或历史前会确认。禁止 DTD、外部实体和外部引用。",
+      "Code": "<quiz title=\"计算机基础\">\n  <question type=\"multiple_choice\" score=\"1\">\n    <text>2 + 2 等于多少？</text>\n    <option id=\"A\">3</option>\n    <option id=\"B\">4</option>\n    <answer>B</answer>\n    <explanation>2 + 2 = 4。</explanation>\n  </question>\n</quiz>"
+    },
+    {
+      "Title": "3. 填空题 XML 结构",
+      "Text": "填空题使用 type=fill_blank。题干为每个空写一次占位符 [[空ID]]，并用直接子节点 blank 定义空。空 ID 只能包含字母、数字、下划线、连字符，长度 1–64，同一题内唯一。每个空至少一个 answer（多个即多个标准答案，最多 12 个），可选多个 synonym（最多 12 个）和 requirement。题干保留换行和内部空格。空的分值写在 score 属性，默认 1，单空大于 0 且不超过 100，整题不超过 1000；旧版选择题仍每题 1 分。",
+      "Code": "<question type=\"fill_blank\" score=\"3\">\n  <text>IPv4 地址 192.168.1.10/24 的网络地址是 [[net]]，DHCP 的中文全称是 [[dhcp]]。</text>\n  <blank id=\"net\" mode=\"exact\" score=\"1\"><answer>192.168.1.0</answer></blank>\n  <blank id=\"dhcp\" mode=\"semantic\" score=\"2\"><answer>动态主机配置协议</answer><synonym>动态主机设置协议</synonym><requirement>必须写出中文全称；只描述自动分配 IP 地址等功能不得得分。</requirement></blank>\n  <explanation>DHCP 的全称是动态主机配置协议。</explanation>\n</question>"
+    },
+    {
+      "Title": "4. 三种判分模式与多空计分",
+      "Text": "判分顺序：标准答案精确匹配、预设同义答案精确匹配、按模式做有限归一化、仅 semantic 未匹配时才调用 AI，仍不可靠则待复核。exact 不删空格、不忽略大小写、不转换全半角；normalized 仅做 Unicode NFKC、修剪并合并空白、统一换行和忽略大小写，不删除标点、不做模糊匹配；semantic 在本地精确和归一化匹配后调用 AI。每个空独立判分并显示得分，整题为各空之和。部分正确和错误计入错题，待批阅和待复核暂不计分、不计错题。",
+      "Code": null
+    },
+    {
+      "Title": "5. 待批阅、待复核与人工确认",
+      "Text": "待批阅列表显示题干、标准答案、同义答案、判分要求、你的作答、判分依据与 AI 建议。可批量 AI 阅卷（每批最多 24 空，可离开页面，失败或剩余项保留）、单项重新交给 AI、采用 AI 建议或人工判正确/错误。AI 仅提供建议的模式下，建议必须人工确认后才计分。超时、断网、余额不足、限流或非法输出不视为答题错误，也不重复计分。",
+      "Code": null
+    },
+    {
+      "Title": "6. DeepSeek BYOK AI 阅卷",
+      "Text": "默认使用 deepseek-flash 并显式关闭深度思考，也可选择 deepseek-v4-pro。Key 只保存在当前页面会话内存，不写入 IndexedDB、localStorage、sessionStorage、备份、待批阅队列或日志。首次启用会提示题干、标准答案、判分要求和该空作答将发送至 DeepSeek。服务端仅接受同源 JSON POST，不持久化 Key，不提供 CORS；只发送必要字段。请求体最多 512 KiB、每次最多 64 空、每 IP 每分钟 20 次且突发 5 次、全服务端 4 个并发的上游请求、上游超时 30 秒。使用 JSON Output 并严格校验返回结构与分值。",
+      "Code": null
+    },
+    {
+      "Title": "7. 错题本、历史成绩与备份恢复",
+      "Text": "错题本按累计答错次数排序，可按题库和最少次数筛选并重练。填空错题保存最近一次逐空作答与判据。历史成绩包含当前/上次和最近归档记录，开启新练习时归档上一轮，最多 100 轮且含待批阅的不自动清理。备份包含题库、错题、当前进度、历史、显示设置和 AI 启用/模型/模式，不包含 API Key。恢复会替换当前浏览器中的记录，失败或旧结构会校验并迁移。",
+      "Code": null
+    },
+    {
+      "Title": "8. 完整填空示例与 AI 出题提示词",
+      "Text": "帮助页提供可选完整示例文件 fill-blank-example.xml 和选择题示例 example.xml，包含多空、单空、多标准答案、同义答案及三种模式。AI 出题提示词见 ai-prompt.txt，要求输出严格 XML、占位符与空定义一致、每空至少一个答案，并禁止 DTD/实体。生成后先用题库编辑页校验 XML。",
+      "Code": null
+    },
+    {
+      "Title": "9. 隐私、安全与已知限制",
+      "Text": "题库、答案、错题、历史和设置保存在当前浏览器；服务器不接收普通答题数据。AI 语义判分不是确定性判分，重要场景请人工复核或使用建议模式。缓存更新不清空 IndexedDB，但清理网站数据、无痕模式或存储回收可能丢失记录，应定期导出备份。不提供服务器题库下载中心、公共题库商城、教师后台、集中成绩或多端账号同步。",
+      "Code": null
+    },
+    {
+      "Title": "10. 部署与升级要点",
+      "Text": "支持 Linux x86-64、systemd、Nginx HTTPS 反代，Go 默认监听 127.0.0.1:8088，保留 -addr、-base-path、-cert、-key、-version，并可用 -icp 或 CHOOSER_ICP 配置真实备案号；留空则页脚隐藏，不得虚构备案号。静态部署可编辑 site-config.js。子目录部署时所有前端路径相对，反代需保留前缀；AI 接口建议代理读取超时至少 50 秒、请求体上限至少 1 MiB，且不缓存接口响应。",
       "Code": null
     }
   ]

@@ -1,28 +1,30 @@
 param(
     [string]$Go = 'go',
-    [string]$OutputDirectory = (Split-Path -Parent $PSScriptRoot)
+    [string]$OutputDirectory = (Join-Path (Split-Path -Parent $PSScriptRoot) 'release')
 )
 $ErrorActionPreference = 'Stop'
 $sourceDirectory = $PSScriptRoot
 $oldCgo = $env:CGO_ENABLED
 $oldGoos = $env:GOOS
 $oldGoarch = $env:GOARCH
+$version = '1.5.0'
+New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Push-Location -LiteralPath $sourceDirectory
 try {
     $env:CGO_ENABLED = '0'
     $env:GOOS = ''
     $env:GOARCH = ''
     & $Go test ./...
-    if ($LASTEXITCODE -ne 0) { throw 'Go HTTP 服务测试失败。' }
+    if ($LASTEXITCODE -ne 0) { throw 'EasyChooser Go tests failed.' }
     foreach ($target in @(
-        @{ OS = 'windows'; Arch = 'amd64'; Name = '选择器Go服务端v1.4-Windows.exe' },
-        @{ OS = 'linux'; Arch = 'amd64'; Name = '选择器Go服务端v1.4-Linux-amd64' }
+        @{ OS = 'linux'; Arch = 'amd64'; Name = "easychooser-web-v$version-linux-amd64" },
+        @{ OS = 'windows'; Arch = 'amd64'; Name = "easychooser-web-v$version-windows-amd64.exe" }
     )) {
         $env:GOOS = $target.OS
         $env:GOARCH = $target.Arch
         $destination = Join-Path $OutputDirectory $target.Name
-        & $Go build -trimpath -ldflags '-s -w' -o $destination .
-        if ($LASTEXITCODE -ne 0) { throw ('Go 编译失败：' + $target.OS) }
+        & $Go build -buildvcs=false -trimpath -ldflags '-s -w' -o $destination .
+        if ($LASTEXITCODE -ne 0) { throw ('Go build failed: ' + $target.OS) }
         Get-Item -LiteralPath $destination | Select-Object FullName, Length, LastWriteTime
     }
 }

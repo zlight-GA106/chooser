@@ -1,8 +1,11 @@
-/* Static app shell stays on device; user banks and answers never leave IndexedDB. */
-var VERSION = 'chooser-shell-1.4.1';
-var FILES = ['./index.html', './help.html', './example.xml?v=1.4.1', './style.css?v=1.4.1', './core.js?v=1.4.1', './storage.js?v=1.4.1', './app.js?v=1.4.1', './icon.svg?v=1.4.1', './icon.ico?v=1.4.1', './manifest.webmanifest?v=1.4.1', './icon-192.png?v=1.4.1', './icon-512.png?v=1.4.1'];
+/* Static app shell stays on device; user banks and answers never leave IndexedDB.
+ * AI endpoints are POST-only and deliberately excluded from every cache path. */
+var VERSION = 'chooser-shell-1.5.0';
+var FILES = ['./index.html', './help.html', './example.xml?v=1.5.0', './fill-blank-example.xml?v=1.5.0', './ai-prompt.txt?v=1.5.0', './default.xml?v=1.5.0', './guide.json?v=1.5.0', './style.css?v=1.5.0', './core.js?v=1.5.0', './storage.js?v=1.5.0', './ai.js?v=1.5.0', './site.js?v=1.5.0', './app.js?v=1.5.0', './icon.svg?v=1.5.0', './icon.ico?v=1.5.0', './manifest.webmanifest?v=1.5.0', './icon-192.png?v=1.5.0', './icon-512.png?v=1.5.0'];
 self.addEventListener('install', function (event) {
-  event.waitUntil(caches.open(VERSION).then(function (cache) { return cache.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  // Do not skipWaiting on update: an old open tab keeps its complete old shell
+  // until all tabs close, then the new worker activates and cleans old caches.
+  event.waitUntil(caches.open(VERSION).then(function (cache) { return cache.addAll(FILES); }));
 });
 self.addEventListener('activate', function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
@@ -15,6 +18,8 @@ self.addEventListener('fetch', function (event) {
   var scope = self.registration.scope;
   if (request.url.indexOf(scope) !== 0) return;
   var path = new URL(request.url).pathname;
+  // site-config.js is deployer-editable and must always be revalidated.
+  if (path.indexOf('/site-config.js') >= 0) return;
   if (request.mode === 'navigate') {
     var base = new URL(scope).pathname;
     if (path !== base && path !== base + 'index.html' && path !== base + 'help.html') return;
@@ -22,10 +27,10 @@ self.addEventListener('fetch', function (event) {
     event.respondWith(caches.open(VERSION).then(function (cache) { return cache.match(document); }).then(function (response) { return response || fetch(request); }));
     return;
   }
-  // Only cache our own static assets. No APIs, authentication, or unrelated host responses.
-  if (!/\/(?:index\.html|help\.html|style\.css|core\.js|storage\.js|app\.js|default\.xml|example\.xml|guide\.json|icon(?:-192\.png|-512\.png|\.ico|\.svg)|manifest\.webmanifest)$/.test(path)) return;
+  // Only cache our static files. Never cache APIs, authentication, AI payloads or unrelated hosts.
+  if (!/\/(?:index\.html|help\.html|style\.css|core\.js|storage\.js|ai\.js|site\.js|app\.js|default\.xml|example\.xml|fill-blank-example\.xml|guide\.json|ai-prompt\.txt|icon(?:-192\.png|-512\.png|\.ico|\.svg)|manifest\.webmanifest)$/.test(path)) return;
   event.respondWith(caches.open(VERSION).then(function (cache) {
-    return cache.match(request).then(function (response) {
+      return cache.match(request, { ignoreSearch: true }).then(function (response) {
       if (response) return response;
       return fetch(request).then(function (fresh) { if (fresh.ok && fresh.type === 'basic') cache.put(request, fresh.clone()); return fresh; });
     });

@@ -40,12 +40,15 @@ func requestTo(h http.Handler, method, target string, headers map[string]string)
 func TestEmbeddedFilesAndMIMETypes(t *testing.T) {
 	h := handlerForTest(t, "/")
 	for _, test := range []struct{ name, contentType, contains string }{
-		{"/", "text/html", "题库选择器"},
-		{"/index.html", "text/html", "选择器"},
+		{"/", "text/html", "EasyChooser"},
+		{"/index.html", "text/html", "EasyChooser"},
 		{"/style.css", "text/css", ".card"},
 		{"/app.js", "text/javascript", "ChooserCore"},
+		{"/ai.js", "text/javascript", "ChooserAI"},
+		{"/fill-blank-example.xml", "application/xml", "fill_blank"},
+		{"/ai-prompt.txt", "text/plain", "只输出"},
 		{"/default.xml", "application/xml", "<quiz>"},
-		{"/manifest.webmanifest", "application/manifest+json", "选择器"},
+		{"/manifest.webmanifest", "application/manifest+json", "EasyChooser"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := requestTo(h, http.MethodGet, test.name, nil)
@@ -87,7 +90,7 @@ func TestEntityTagsAndCacheHeaders(t *testing.T) {
 			t.Errorf("conditional %q: code=%d body=%d", value, res.Code, res.Body.Len())
 		}
 	}
-	for _, target := range []string{"/", "/index.html?v=1.4.0", "/sw.js?v=1.4.0"} {
+	for _, target := range []string{"/", "/index.html?v=1.5.0", "/sw.js?v=1.5.0", "/site-config.js"} {
 		if res := requestTo(h, http.MethodGet, target, nil); res.Header().Get("Cache-Control") != "no-cache" {
 			t.Errorf("%s must revalidate", target)
 		}
@@ -156,6 +159,9 @@ func TestBasePathAndHealthEndpoints(t *testing.T) {
 		if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &data) != nil || data["version"] != version || res.Header().Get("Cache-Control") != "no-store" {
 			t.Errorf("bad JSON endpoint %s: %d %s", target, res.Code, res.Body.String())
 		}
+		if target == "/chooser/api/version" && data["name"] != "EasyChooser" {
+			t.Errorf("version name = %q", data["name"])
+		}
 		head := requestTo(h, http.MethodHead, target, nil)
 		if head.Code != http.StatusOK || head.Body.Len() != 0 || head.Header().Get("Content-Length") != res.Header().Get("Content-Length") {
 			t.Errorf("bad JSON HEAD: %s", target)
@@ -191,5 +197,38 @@ func TestHelpAndHiddenAssets(t *testing.T) {
 		if _, err := newWebHandler(files, base); err == nil {
 			t.Errorf("invalid base accepted: %s", base)
 		}
+	}
+}
+
+func TestOptionalICPFilingNumber(t *testing.T) {
+	files, err := fs.Sub(embeddedFiles, "dist")
+	if err != nil {
+		t.Fatal(err)
+	}
+	label := "测试备案号-仅用于单元测试"
+	h, err := newWebHandler(files, "/", label)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := requestTo(h, http.MethodGet, "/site-config.js", nil)
+	encoded, _ := json.Marshal(label)
+	if response.Code != http.StatusOK || !strings.Contains(response.Body.String(), string(encoded)) {
+		t.Fatalf("ICP value was not injected safely: %d %q", response.Code, response.Body.String())
+	}
+	if response.Header().Get("Cache-Control") != "no-cache" {
+		t.Fatalf("site-config.js must not be cached: %q", response.Header().Get("Cache-Control"))
+	}
+	index := requestTo(h, http.MethodGet, "/", nil)
+	if !strings.Contains(index.Body.String(), "site.js?v=1.5.0") || !strings.Contains(index.Body.String(), `id="site-icp"`) {
+		t.Fatal("footer wiring missing from index")
+	}
+	// No filing number is invented when the deployer omits the option.
+	empty, err := newWebHandler(files, "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultConfig := requestTo(empty, http.MethodGet, "/site-config.js", nil)
+	if strings.Contains(defaultConfig.Body.String(), label) || !strings.Contains(defaultConfig.Body.String(), "window.CHOOSER_SITE_ICP = ''") {
+		t.Fatal("empty deployment configuration unexpectedly shows a filing number")
 	}
 }
