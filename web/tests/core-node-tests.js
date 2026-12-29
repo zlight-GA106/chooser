@@ -23,7 +23,7 @@ test('Legacy state options default false and retain banks', function () {
   C.validateState(old); assert.strictEqual(old.ShowAnswers, false); assert.strictEqual(old.ImmediateScoring, false); assert.strictEqual(old.Banks.length, 1);
 });
 test('Immediate grading locks submission and resumes feedback without recounting', function () {
-  var state = C.createState(), b = bank(); state.Banks.push(b); state.ImmediateScoring = true;
+  var state = C.createState(), b = bank(); state.Banks.push(b); state.ImmediateScoring = true; state.AllowPreviousQuestion = false;
   state.Active = C.createSession(b, 1, 3, 3, false, '练习'); state.Active.Draft = ['A'];
   C.submit(state, b); assert.strictEqual(state.Active.FeedbackPending, true); assert.strictEqual(state.Wrongs[0].Count, 1); assert.strictEqual(C.current(b, state.Active).Id, 'q1');
   assert.throws(function () { C.submit(state, b); });
@@ -31,7 +31,7 @@ test('Immediate grading locks submission and resumes feedback without recounting
   C.advance(state); assert.strictEqual(C.current(b, state.Active).Id, 'q2'); assert.strictEqual(state.Wrongs[0].Count, 1);
 });
 test('Multi-select exact sets and T/F total two of three; final feedback remains visible until advance', function () {
-  var state = C.createState(), b = bank(); state.Banks.push(b); state.ImmediateScoring = true; state.Active = C.createSession(b, 1, 3, 3, false);
+  var state = C.createState(), b = bank(); state.Banks.push(b); state.ImmediateScoring = true; state.AllowPreviousQuestion = false; state.Active = C.createSession(b, 1, 3, 3, false);
   state.Active.Draft = ['A']; C.submit(state, b); C.advance(state);
   state.Active.Draft = ['C', 'A']; C.submit(state, b); assert.strictEqual(C.score(state.Active), 1); C.advance(state);
   state.Active.Draft = ['T']; C.submit(state, b);

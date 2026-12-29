@@ -14,6 +14,8 @@
   Cache-Control: public, max-age=86400
 /core.js
   Cache-Control: public, max-age=86400
+/csv.js
+  Cache-Control: public, max-age=86400
 /storage.js
   Cache-Control: public, max-age=86400
 /ai.js
@@ -23,6 +25,8 @@
 /default.xml
   Cache-Control: public, max-age=31536000, immutable
 /example.xml
+  Cache-Control: public, max-age=86400
+/example.csv
   Cache-Control: public, max-age=86400
 /fill-blank-example.xml
   Cache-Control: public, max-age=86400

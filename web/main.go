@@ -31,7 +31,7 @@ import (
 	"time"
 )
 
-const version = "1.5.0"
+const version = "1.5.1"
 
 //go:embed dist/*
 var embeddedFiles embed.FS
@@ -390,7 +390,7 @@ func rejectsIdentity(header string) bool {
 
 func publicExtension(extension string) bool {
 	switch strings.ToLower(extension) {
-	case ".html", ".css", ".js", ".xml", ".json", ".webmanifest", ".ico", ".png", ".svg", ".jpg", ".jpeg", ".webp", ".woff2", ".txt":
+	case ".html", ".css", ".js", ".xml", ".csv", ".json", ".webmanifest", ".ico", ".png", ".svg", ".jpg", ".jpeg", ".webp", ".woff2", ".txt":
 		return true
 	}
 	return false
@@ -398,7 +398,7 @@ func publicExtension(extension string) bool {
 
 func compressible(name string) bool {
 	switch strings.ToLower(path.Ext(name)) {
-	case ".html", ".css", ".js", ".xml", ".json", ".webmanifest", ".svg", ".txt":
+	case ".html", ".css", ".js", ".xml", ".csv", ".json", ".webmanifest", ".svg", ".txt":
 		return true
 	}
 	return false
@@ -414,6 +414,8 @@ func contentType(name string) string {
 		return "text/javascript; charset=utf-8"
 	case ".xml":
 		return "application/xml; charset=utf-8"
+	case ".csv":
+		return "text/csv; charset=utf-8"
 	case ".json":
 		return "application/json; charset=utf-8"
 	case ".webmanifest":

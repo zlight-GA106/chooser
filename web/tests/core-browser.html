@@ -27,7 +27,7 @@
     });
     var fixture = '<quiz title="验证"><question score="99"><text>单选</text><option id="A">甲</option><option id="B">乙</option><answer>B</answer></question><question><prompt>多选</prompt><option id="A">甲</option><option id="B">乙</option><option id="C">丙</option><answer>AC</answer><analysis>解析</analysis></question><question><text>判断</text><option id="T">正确</option><option id="F">错误</option><answer>T</answer></question></quiz>';
     test('单选、多选和判断提交后立即评分；固定每题 1 分且最终反馈可恢复', function () {
-      var b = C.parseXml(fixture, 'test.xml'), s = C.createState(); s.Banks.push(b); s.ImmediateScoring = true; s.ShowAnswers = true; s.Active = C.createSession(b, 1, 3, 3, false);
+      var b = C.parseXml(fixture, 'test.xml'), s = C.createState(); s.Banks.push(b); s.ImmediateScoring = true; s.AllowPreviousQuestion = false; s.ShowAnswers = true; s.Active = C.createSession(b, 1, 3, 3, false);
       s.Active.Draft = ['A']; C.submit(s, b); check(s.Active.FeedbackPending && s.Wrongs[0].Count === 1, '未显示错题反馈');
       reject(function () { C.submit(s, b); }); C.advance(s);
       s.Active.Draft = ['C','A']; C.submit(s, b); C.advance(s); s.Active.Draft = ['T']; C.submit(s, b);

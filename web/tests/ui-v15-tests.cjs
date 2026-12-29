@@ -130,8 +130,8 @@ async function configureAI(page, key, mode) {
   }
   if (key) {
     await page.locator('#ai-key-input').fill(key);
-    await page.getByRole('button', { name: '保存在当前页面' }).click();
-    await page.waitForFunction(function () { return /已保存在当前页面内存/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
+    await page.getByRole('button', { name: '保存到本页' }).click();
+    await page.waitForFunction(function () { return /Key 已保存/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
   }
   if (mode) { await page.locator('#ai-mode').selectOption(mode); await page.waitForTimeout(100); }
 }
@@ -193,6 +193,9 @@ async function run() {
       await page.getByRole('button', { name: 'AI 阅卷设置' }).click();
       await page.waitForSelector('#ai-enabled');
       await assertNoOverflow(page, '320 AI settings'); await screenshot(page, 'v15-320-ai-settings');
+      const aiText = await page.locator('main').innerText();
+      assert.ok(aiText.indexOf('保存到本页') >= 0 && aiText.indexOf('测试能不能连上') >= 0, 'simplified AI action labels missing');
+      assert.ok(aiText.indexOf('IndexedDB') < 0 && aiText.indexOf('JSON Output') < 0 && aiText.indexOf('semantic') < 0 && /token/i.test(aiText) === false, 'AI settings still exposes technical jargon to beginners');
       await page.goto(rootServer.base + 'help.html', { waitUntil: 'networkidle' });
       assert.ok((await page.title()).indexOf('使用说明与 XML 规范') >= 0, 'help title');
       await assertNoOverflow(page, '320 help'); await screenshot(page, 'v15-320-help');
@@ -219,10 +222,10 @@ async function run() {
       await page.goto(rootServer.base, { waitUntil: 'networkidle' });
       await importFillBank(page);
       await configureAI(page, TEST_KEY, 'auto');
-      await page.getByRole('button', { name: '测试连通性' }).click();
+      await page.getByRole('button', { name: '测试能不能连上' }).click();
       await page.waitForFunction(function () { return /API Key 无效/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
       await page.waitForFunction(function () { return !document.getElementById('ai-test-button').disabled; });
-      await page.getByRole('button', { name: '测试连通性' }).click();
+      await page.getByRole('button', { name: '测试能不能连上' }).click();
       await page.waitForFunction(function () { return /连接成功/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
       assert.strictEqual(testCalls, 2, 'connectivity test did not retry');
       assert.strictEqual(await page.locator('#ai-key-input').inputValue(), '', 'key was echoed into the DOM');
@@ -290,12 +293,12 @@ async function run() {
       await page.getByRole('button', { name: 'AI 阅卷设置' }).click();
       await page.waitForSelector('#ai-mode');
       assert.strictEqual(await page.locator('#ai-mode').inputValue(), 'confirm', 'grading mode did not survive reload');
-      assert.ok((await page.locator('#ai-key-status').innerText()).indexOf('当前页面尚未配置 API Key') >= 0, 'key status was not cleared after reload');
+      assert.ok((await page.locator('#ai-key-status').innerText()).indexOf('本页还没有填写 Key') >= 0, 'key status was not cleared after reload');
       await page.locator('#ai-key-input').fill(TEST_KEY);
-      await page.getByRole('button', { name: '保存在当前页面' }).click();
-      await page.waitForFunction(function () { return /已保存在当前页面内存/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
-      await page.getByRole('button', { name: '清除 API Key' }).click();
-      await page.waitForFunction(function () { return /当前页面尚未配置 API Key/.test((document.getElementById('ai-key-status') || {}).textContent || ''); });
+      await page.getByRole('button', { name: '保存到本页' }).click();
+      await page.waitForFunction(function () { return /Key 已保存/.test((document.getElementById('ai-test-message') || {}).textContent || ''); });
+      await page.getByRole('button', { name: '清除 Key' }).click();
+      await page.waitForFunction(function () { return /本页还没有填写 Key/.test((document.getElementById('ai-key-status') || {}).textContent || ''); });
       assert.strictEqual(await page.evaluate(function () { return window.ChooserAI.hasKey(); }), false, 'clear API key failed');
       await assertNoOverflow(page, '390 AI settings');
       assert.strictEqual(page.__pageError || '', '', 'page errors: ' + page.__pageError);
@@ -376,13 +379,13 @@ async function run() {
         await page.goto(subServer.base, { waitUntil: 'networkidle' });
         await page.waitForSelector('#bank-picker');
         await page.evaluate(function () { return navigator.serviceWorker.ready.then(function () { return true; }); });
-        await page.waitForFunction(async function () { return !(await caches.keys()).includes('chooser-shell-1.4.1'); });
+        await page.waitForFunction(async function () { const keys = await caches.keys(); return !keys.includes('chooser-shell-1.4.1') && !keys.includes('chooser-shell-1.5.0'); });
         if (!(await page.evaluate(function () { return !!navigator.serviceWorker.controller; }))) await page.reload({ waitUntil: 'networkidle' });
         const sw = await page.evaluate(function () { return { scope: navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL, manifests: Array.from(document.querySelectorAll('link[rel=manifest]')).map(function (x) { return x.href; }) }; });
         assert.ok(sw.scope && sw.scope.endsWith('/chooser/sw.js'), 'service worker scope/script wrong: ' + sw.scope); assert.ok(sw.manifests.some(function (x) { return x.indexOf('/chooser/manifest.webmanifest') >= 0; }), 'manifest URL wrong: ' + sw.manifests.join(','));
-        const cache = await page.evaluate(async function () { const keys = await caches.keys(); const c = await caches.open('chooser-shell-1.5.0'); const reqs = await c.keys(); return { keys: keys, urls: reqs.map(function (r) { return r.url; }) }; });
-        assert.ok(cache.keys.indexOf('chooser-shell-1.5.0') >= 0, 'new cache missing'); assert.ok(cache.keys.indexOf('chooser-shell-1.4.1') < 0, 'old cache not deleted');
-        assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/ai.js?v=1.5.0'); }), 'ai.js not precached'); assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/fill-blank-example.xml?v=1.5.0'); }), 'fill example not precached');
+        const cache = await page.evaluate(async function () { const keys = await caches.keys(); const c = await caches.open('chooser-shell-1.5.1'); const reqs = await c.keys(); return { keys: keys, urls: reqs.map(function (r) { return r.url; }) }; });
+        assert.ok(cache.keys.indexOf('chooser-shell-1.5.1') >= 0, 'new cache missing'); assert.ok(cache.keys.indexOf('chooser-shell-1.4.1') < 0 && cache.keys.indexOf('chooser-shell-1.5.0') < 0, 'old cache not deleted');
+        assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/ai.js?v=1.5.1'); }), 'ai.js not precached'); assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/csv.js?v=1.5.1'); }), 'csv.js not precached'); assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/example.csv?v=1.5.1'); }), 'CSV example not precached'); assert.ok(cache.urls.some(function (x) { return x.endsWith('/chooser/fill-blank-example.xml?v=1.5.1'); }), 'fill example not precached');
         assert.ok(cache.urls.every(function (x) { return x.indexOf('/api/') < 0; }), 'API cached during install');
         await context.setOffline(true);
         await page.reload({ waitUntil: 'domcontentloaded' });
@@ -407,10 +410,90 @@ async function run() {
           return window.ChooserAI.grade('deepseek-flash', [{ attemptId: 'attempt-sub-1', sessionId: 's', bankId: 'b', bankName: 'secret-bank-name', questionId: 'question-1', questionNumber: 1, questionText: '题干', blankId: 'blank-1', blankNumber: 1, answers: ['答案'], synonyms: [], requirement: '要求', response: '作答', mode: 'semantic', maxScore: 1 }]);
         });
         assert.ok(gradeURL.endsWith('/chooser/api/grade'), 'grade endpoint not under base path: ' + gradeURL); assert.strictEqual(gradeResult[0].Status, 'review', 'subdirectory grade mapping failed');
-        const after = await page.evaluate(async function () { const c = await caches.open('chooser-shell-1.5.0'); return (await c.keys()).map(function (x) { return x.url; }); });
+        const after = await page.evaluate(async function () { const c = await caches.open('chooser-shell-1.5.1'); return (await c.keys()).map(function (x) { return x.url; }); });
         assert.ok(after.every(function (x) { return x.indexOf('/api/') < 0; }), 'AI API was cached');
         assert.strictEqual(page.__pageError || '', '', 'page errors: ' + page.__pageError);
       } finally { await new Promise(function (resolve) { subServer.server.close(resolve); }); }
+    });
+
+    await test('CSV 示例导入、答题与 CSV 帮助入口', async function () {
+      const opened = await openPage(browser, { width: 1280, height: 900 }); context = opened.context; const page = opened.page;
+      await page.goto(rootServer.base, { waitUntil: 'networkidle' });
+      await page.waitForSelector('#bank-picker');
+      assert.ok((await page.locator('#xml-input').getAttribute('accept')).indexOf('.csv') >= 0, 'file picker does not accept CSV');
+      assert.strictEqual(await page.evaluate(function () { return typeof window.ChooserCsv.parse; }), 'function', 'CSV module not loaded');
+      await page.setInputFiles('#xml-input', path.join(DIST, 'example.csv'));
+      await page.waitForFunction(function () { return /已导入 1 个题库/.test((document.getElementById('notice') || {}).textContent || ''); });
+      assert.ok((await page.locator('#bank-picker option:checked').innerText()).indexOf('example · 3 题') >= 0, 'CSV bank not selected after import');
+      await page.locator('#range-end').fill('3');
+      await page.getByRole('button', { name: /开始答题/ }).click();
+      await page.waitForSelector('#options');
+      assert.ok((await page.locator('main').innerText()).indexOf('2 + 2 等于多少') >= 0, 'CSV question not rendered');
+      await page.locator('#options button[data-id="B"]').click();
+      await page.getByRole('button', { name: /提交并下一题/ }).click();
+      await page.waitForTimeout(250);
+      assert.ok((await page.locator('main').innerText()).indexOf('第 2 题 / 3') >= 0, 'CSV answer could not advance');
+      await page.getByRole('button', { name: '保存并返回' }).click();
+      await page.waitForSelector('#bank-picker');
+      await page.goto(rootServer.base + 'help.html', { waitUntil: 'networkidle' });
+      assert.ok(await page.locator('#csv').count() > 0, 'CSV help section missing');
+      assert.ok(await page.locator('#copy-csv-prompt').count() > 0, 'CSV AI prompt button missing');
+      assert.ok(await page.locator('a[href^="example.csv"]').count() > 0, 'CSV example download link missing');
+      await page.setViewportSize({ width: 320, height: 844 });
+      await assertNoOverflow(page, '320 help with CSV'); await screenshot(page, 'v15-320-help');
+      assert.strictEqual(page.__pageError || '', '', 'page errors: ' + page.__pageError);
+    });
+
+    await test('上一题按钮与立即评分互斥，上一题只读回顾不影响成绩和进度', async function () {
+      const opened = await openPage(browser, { width: 1280, height: 900 }); context = opened.context; const page = opened.page;
+      await page.goto(rootServer.base, { waitUntil: 'networkidle' });
+      await importFillBank(page);
+      assert.strictEqual(await page.locator('#allow-previous').isChecked(), true, 'new state should allow previous question by default');
+      assert.strictEqual(await page.locator('#immediate-score').isChecked(), false, 'immediate scoring should default off');
+      await page.locator('#immediate-score').check(); await page.waitForTimeout(100);
+      assert.strictEqual(await page.locator('#allow-previous').isChecked(), false, 'checking immediate scoring must clear previous mode');
+      await page.locator('#allow-previous').check(); await page.waitForTimeout(100);
+      assert.strictEqual(await page.locator('#immediate-score').isChecked(), false, 'checking previous mode must clear immediate scoring');
+      await page.locator('#immediate-score').check(); await page.waitForTimeout(100);
+      await page.locator('#allow-previous').check(); await page.waitForTimeout(100);
+      let state = await readIDB(page);
+      assert.strictEqual(state.meta.State.AllowPreviousQuestion, true); assert.strictEqual(state.meta.State.ImmediateScoring, false);
+      await startFillQuiz(page, { immediate: false });
+      assert.ok(await page.getByRole('button', { name: /上一题/ }).isDisabled(), 'previous button must be disabled on first question');
+      await fillFirstQuestion(page, ['192.168.1.0', '10', '动态主机配置协议']);
+      await page.getByRole('button', { name: /提交并下一题/ }).click();
+      await page.waitForSelector('.fill-input');
+      assert.ok((await page.locator('main').innerText()).indexOf('第 2 题 / 4') >= 0, 'second question not shown');
+      assert.ok(!(await page.getByRole('button', { name: /上一题/ }).isDisabled()), 'previous button should be enabled on second question');
+      await page.getByRole('button', { name: /上一题/ }).click();
+      await page.waitForSelector('.review-banner');
+      let text = await page.locator('main').innerText();
+      assert.ok(text.indexOf('正在看第 1 题') >= 0 && text.indexOf('答案不能修改') >= 0 && text.indexOf('回答正确') >= 0, 'previous review view is incomplete');
+      assert.ok(await page.getByRole('button', { name: /上一题/ }).isDisabled(), 'previous button must be disabled while reviewing first question');
+      assert.strictEqual(await page.locator('button[data-act="submit"]').count(), 0, 'review mode must not show a submit button');
+      assert.strictEqual(await page.locator('.fill-input').first().isDisabled(), true, 'reviewed blanks must be read-only');
+      await page.waitForTimeout(150);
+      state = await readIDB(page); assert.strictEqual(state.meta.State.Active.ViewIndex, 0, 'review position not saved'); assert.strictEqual(state.meta.State.Active.Position, 1, 'review changed submission progress'); assert.strictEqual(state.meta.State.Active.Attempts.length, 1, 'review changed attempt count');
+      await page.setViewportSize({ width: 320, height: 844 });
+      await assertNoOverflow(page, '320 previous review'); await screenshot(page, 'v15-320-previous-review');
+      await page.getByRole('button', { name: /回到当前题/ }).click();
+      await page.waitForSelector('button[data-act="submit"]');
+      assert.ok((await page.locator('main').innerText()).indexOf('第 2 题 / 4') >= 0, 'did not return to current unused question');
+      assert.strictEqual(await page.locator('button[data-act="next-review"]').count(), 0, 'submit view still shows review next button');
+      await page.getByRole('button', { name: '保存并返回' }).click();
+      await page.waitForSelector('#bank-picker');
+      await page.locator('#immediate-score').check(); await page.waitForTimeout(100);
+      assert.strictEqual(await page.locator('#allow-previous').isChecked(), false, 'immediate scoring setup failed');
+      await page.getByRole('button', { name: /继续上次进度/ }).click();
+      await page.waitForSelector('.fill-input');
+      assert.strictEqual(await page.getByRole('button', { name: /上一题/ }).count(), 0, 'previous button must be unavailable with immediate scoring');
+      await page.locator('.fill-input').nth(0).fill('1024'); await page.locator('.fill-input').nth(1).fill('三次');
+      await page.getByRole('button', { name: /提交答案/ }).click();
+      await page.waitForTimeout(300);
+      text = await page.locator('main').innerText();
+      assert.ok(text.indexOf('回答正确') >= 0 && text.indexOf('下一题') >= 0, 'immediate scoring feedback missing after switching mode');
+      assert.strictEqual(await page.getByRole('button', { name: /上一题/ }).count(), 0, 'immediate scoring feedback should not allow previous');
+      assert.strictEqual(page.__pageError || '', '', 'page errors: ' + page.__pageError);
     });
 
     await test('浏览器核心验证页与无外部 CDN 检查', async function () {
@@ -436,8 +519,8 @@ async function run() {
       const files = fs.readdirSync(DIST);
       for (const name of ['index.html', 'help.html', 'app.js', 'core.js', 'ai.js', 'sw.js', 'manifest.webmanifest']) assert.ok(files.indexOf(name) >= 0, 'missing dist file ' + name);
       const swText = fs.readFileSync(path.join(DIST, 'sw.js'), 'utf8'), indexText = fs.readFileSync(path.join(DIST, 'index.html'), 'utf8');
-      assert.ok(swText.indexOf("chooser-shell-1.5.0") >= 0 && swText.indexOf("1.4.1") < 0, 'service worker version not bumped');
-      assert.ok(indexText.indexOf('core.js?v=1.5.0') >= 0 && indexText.indexOf('ai.js?v=1.5.0') >= 0, 'index resource versions not bumped');
+      assert.ok(swText.indexOf("chooser-shell-1.5.1") >= 0 && swText.indexOf("1.5.0") < 0, 'service worker version not bumped');
+      assert.ok(indexText.indexOf('core.js?v=1.5.1') >= 0 && indexText.indexOf('ai.js?v=1.5.1') >= 0 && indexText.indexOf('csv.js?v=1.5.1') >= 0, 'index resource versions not bumped');
       await context.close(); context = null;
     });
   } finally {

@@ -1,7 +1,8 @@
 {
   "Title": "EasyChooser 使用说明与题库 XML 规范",
-  "Version": "1.5.0",
+  "Version": "1.5.1",
   "ExampleFile": "example.xml",
+  "CsvExampleFile": "example.csv",
   "FillBlankExampleFile": "fill-blank-example.xml",
   "AIPromptFile": "ai-prompt.txt",
   "Sections": [
@@ -9,6 +10,11 @@
       "Title": "1. 快速开始与离线使用",
       "Text": "首次打开会载入内置的 196 道旧版选择题，题库 ID 与题目 ID 保持不变。选择题库、设置起止题号后开始答题，或使用随机考试。题库支持单选、多选、判断、填空及混合题型。HTTPS 下 Service Worker 缓存页面、脚本、样式、帮助、默认题库和示例；断网时仍可使用本地判分、错题、历史、题库管理和备份恢复。可在浏览器菜单安装为 PWA。",
       "Code": null
+    },
+    {
+      "Title": "用 Excel 或记事本编写 CSV 题库",
+      "Text": "一行一道题。最简表头为“题目,A,B,答案”，七列格式为“题目,A,B,C,D,答案,解析”。单选答案填一个字母（如 B），多选把字母连写（如 AC），判断题用 A/B 写“正确/错误”，答案填 A 或 B。正文含英文逗号、双引号或换行时用英文双引号包住整个字段，内部双引号写成两个。在 Excel 中另存为 CSV UTF-8（逗号分隔），在首页点击“导入题库（CSV / XML）”选择 .csv 文件。填空题请使用 XML。示例文件 example.csv。",
+      "Code": "题目,A,B,C,D,答案,解析\n2 + 2 等于多少？,3,4,,,B,2 + 2 = 4。\n下列哪些是偶数？,2,3,4,5,AC,2 和 4 都能被 2 整除。"
     },
     {
       "Title": "2. 选择题、判断题、导入与编辑",

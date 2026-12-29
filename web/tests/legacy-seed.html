@@ -39,9 +39,11 @@
   };
   window.seedOldCache = function () {
     var stale = new URL('../index.html', location.href).href;
-    return caches.open('chooser-shell-1.4.1').then(function (cache) {
-      return cache.put(new Request(stale), new Response('old v1.4 shell', { headers: { 'Content-Type': 'text/html' } }));
-    }).then(function () { return true; });
+    return Promise.all(['chooser-shell-1.4.1', 'chooser-shell-1.5.0'].map(function (name) {
+      return caches.open(name).then(function (cache) {
+        return cache.put(new Request(stale), new Response('old shell', { headers: { 'Content-Type': 'text/html' } }));
+      });
+    })).then(function () { return true; });
   };
 }());
 </script></body></html>

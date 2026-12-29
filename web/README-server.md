@@ -1,34 +1,34 @@
-# EasyChooser Web v1.5.0 Go 服务端
+# EasyChooser Web v1.5.1 Go 服务端
 
 只使用 Go 标准库。编译时把 `dist/` 中的网页、题库、图标、帮助、示例和 AI 提示词一起嵌入服务端；运行不需要 Node.js、Python、Go 运行时、外置网页目录或数据库。答题、题库、错题、进度和历史仍保存在访问者浏览器。
 
-Web v1.5.0 新增填空题与 DeepSeek BYOK AI 阅卷。Go 服务端新增同源 `POST /api/grade`、`POST /api/ai/test`，只用于把用户主动提交的最小填空判分数据转发到固定的 DeepSeek 官方 Chat Completions 接口。Key 不持久化、不写日志、不进入响应。纯静态部署没有这两个接口。
+Web v1.5.1 新增填空题与 DeepSeek BYOK AI 阅卷。Go 服务端新增同源 `POST /api/grade`、`POST /api/ai/test`，只用于把用户主动提交的最小填空判分数据转发到固定的 DeepSeek 官方 Chat Completions 接口。Key 不持久化、不写日志、不进入响应。纯静态部署没有这两个接口。
 
 ## 运行
 
 Linux x86-64：
 
 ```bash
-chmod +x ./easychooser-web-v1.5.0-linux-amd64
-./easychooser-web-v1.5.0-linux-amd64 -addr 0.0.0.0:8088
+chmod +x ./easychooser-web-v1.5.1-linux-amd64
+./easychooser-web-v1.5.1-linux-amd64 -addr 0.0.0.0:8088
 ```
 
 Windows：
 
 ```powershell
-.\easychooser-web-v1.5.0-windows-amd64.exe -addr 0.0.0.0:8088
+.\easychooser-web-v1.5.1-windows-amd64.exe -addr 0.0.0.0:8088
 ```
 
 客户端访问 `http://服务器实际IP:8088/`（本机为 `http://127.0.0.1:8088/`），不是 `0.0.0.0`。生产环境推荐：
 
 ```bash
-./easychooser-web-v1.5.0-linux-amd64 -addr 127.0.0.1:8088
+./easychooser-web-v1.5.1-linux-amd64 -addr 127.0.0.1:8088
 ```
 
 由 Nginx 提供 HTTPS。`-cert` / `-key` 也可让 Go 直接提供 TLS：
 
 ```bash
-./easychooser-web-v1.5.0-linux-amd64 -addr :8443 -cert /path/fullchain.pem -key /path/privkey.pem
+./easychooser-web-v1.5.1-linux-amd64 -addr :8443 -cert /path/fullchain.pem -key /path/privkey.pem
 ```
 
 ## 参数
@@ -42,7 +42,7 @@ Windows：
 | `-icp` | 环境变量 `CHOOSER_ICP`，空 | 站点页脚真实备案号；留空时隐藏。Go 用参数/环境变量覆盖嵌入的 `site-config.js`，不会编造值 |
 | `-version` | — | 输出版本并退出 |
 
-HTTP 服务保留 `/healthz`、`/api/version`，子目录部署时位于 `/chooser/healthz`、`/chooser/api/version`。`/api/version` 返回 `name: EasyChooser`、`version: 1.5.0`、`backend: go`、`storage: browser-local`。静态资源支持 gzip、强 ETag/304，`index.html`、`help.html`、`sw.js`、`site-config.js` 使用 `no-cache`；带 `?v=1.5.0` 的资源长期不可变缓存。服务端只接受 GET/HEAD（AI 接口除外），不暴露 `main.go`、`_headers`、`.openai`、测试目录或源码。
+HTTP 服务保留 `/healthz`、`/api/version`，子目录部署时位于 `/chooser/healthz`、`/chooser/api/version`。`/api/version` 返回 `name: EasyChooser`、`version: 1.5.1`、`backend: go`、`storage: browser-local`。静态资源支持 gzip、强 ETag/304，`index.html`、`help.html`、`sw.js`、`site-config.js` 使用 `no-cache`；带 `?v=1.5.1` 的资源长期不可变缓存。服务端只接受 GET/HEAD（AI 接口除外），不暴露 `main.go`、`_headers`、`.openai`、测试目录或源码。
 
 ## AI 接口
 
@@ -137,6 +137,6 @@ HTTP 服务保留 `/healthz`、`/api/version`，子目录部署时位于 `/choos
 .\package-release.ps1
 ```
 
-`build-go.ps1` 先执行 `go test ./...`，再以 `CGO_ENABLED=0`、`-trimpath`、`-ldflags '-s -w'` 构建 Linux/Windows amd64 到 `release/`，不覆盖桌面发布文件。`package-release.ps1` 生成服务端合集 ZIP、纯静态 PWA ZIP 和 `SHA256-WEB-v1.5.0.txt`。
+`build-go.ps1` 先执行 `go test ./...`，再以 `CGO_ENABLED=0`、`-trimpath`、`-ldflags '-s -w'` 构建 Linux/Windows amd64 到 `release/`，不覆盖桌面发布文件。`package-release.ps1` 生成服务端合集 ZIP、纯静态 PWA ZIP 和 `SHA256-WEB-v1.5.1.txt`。
 
-测试覆盖见仓库根目录 [README](../README.md)、[测试与验收报告](../docs/测试与验收-v1.5.0.md)。所有 AI 自动化测试使用模拟 DeepSeek 服务，不需要真实 Key，也不消耗 API 额度。修改 `dist/` 后必须重新编译 Go；仅替换旁边的 HTML/JS 不会更新内嵌内容。升级前先备份旧程序与浏览器数据，不要未经确认直接覆盖生产服务器旧版本。
+测试覆盖见仓库根目录 [README](../README.md)、[测试与验收报告](../docs/测试与验收-v1.5.1.md)。所有 AI 自动化测试使用模拟 DeepSeek 服务，不需要真实 Key，也不消耗 API 额度。修改 `dist/` 后必须重新编译 Go；仅替换旁边的 HTML/JS 不会更新内嵌内容。升级前先备份旧程序与浏览器数据，不要未经确认直接覆盖生产服务器旧版本。

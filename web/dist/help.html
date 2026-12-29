@@ -4,26 +4,27 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b57d0">
-  <meta name="description" content="EasyChooser v1.5 使用说明：填空题型 XML 规范、三种判分模式、DeepSeek BYOK AI 阅卷、离线 PWA、错题本、历史成绩与备份恢复。">
-  <title>使用说明与 XML 规范 · EasyChooser</title>
-  <link rel="icon" href="icon.ico?v=1.5.0">
-  <link rel="stylesheet" href="style.css?v=1.5.0">
+  <meta name="description" content="EasyChooser v1.5 使用说明：CSV 和 XML 导入、三种判分模式、DeepSeek BYOK AI 阅卷、离线 PWA、错题本、历史成绩与备份恢复。">
+  <title>使用说明与 XML 规范、CSV 指南 · EasyChooser</title>
+  <link rel="icon" href="icon.ico?v=1.5.1">
+  <link rel="stylesheet" href="style.css?v=1.5.1">
   <script defer src="site-config.js"></script>
-  <script defer src="site.js?v=1.5.0"></script>
+  <script defer src="site.js?v=1.5.1"></script>
 </head>
 <body>
 <div class="shell">
   <header class="app-header help-header">
-    <a class="brand" href="index.html" aria-label="EasyChooser 首页"><img class="brand-icon" src="icon.svg?v=1.5.0" width="36" height="36" alt=""><span>EasyChooser</span></a>
+    <a class="brand" href="index.html" aria-label="EasyChooser 首页"><img class="brand-icon" src="icon.svg?v=1.5.1" width="36" height="36" alt=""><span>EasyChooser</span></a>
     <nav class="display-controls" aria-label="帮助导航"><a class="button help-link" href="index.html">返回答题</a></nav>
   </header>
   <main id="guide">
     <section class="card help-intro">
-      <div class="card-title"><h1>使用说明与题库 XML 规范</h1></div>
+      <div class="card-title"><h1>使用说明与题库导入指南</h1></div>
       <p>EasyChooser 是离线优先、无需注册账号的轻量题库练习工具。题库、错题、进度和历史保存在当前浏览器；Go 服务端只提供页面、静态资源和可选的 AI 转发接口。</p>
-      <div class="actions"><a class="button primary" href="fill-blank-example.xml?v=1.5.0" download="EasyChooser填空题示例.xml">下载填空示例 XML</a><a class="button" href="example.xml?v=1.5.0" download="EasyChooser选择题示例.xml">下载选择题示例 XML</a><a class="button" href="ai-prompt.txt?v=1.5.0" download="EasyChooser-AI题库生成提示词.txt">下载 AI 出题提示词</a></div>
+      <div class="actions"><a class="button primary" href="fill-blank-example.xml?v=1.5.1" download="EasyChooser填空题示例.xml">下载填空示例 XML</a><a class="button" href="example.xml?v=1.5.1" download="EasyChooser选择题示例.xml">下载选择题示例 XML</a><a class="button" href="ai-prompt.txt?v=1.5.1" download="EasyChooser-AI题库生成提示词.txt">下载 AI 出题提示词</a></div>
       <details class="guide-toc" open><summary>目录</summary><ol>
         <li><a href="#start">快速开始与离线使用</a></li>
+        <li><a href="#csv">CSV 表格与 AI 出题提示词</a></li>
         <li><a href="#choice">选择题、判断题与导入</a></li>
         <li><a href="#fill">填空题 XML 结构</a></li>
         <li><a href="#modes">三种判分模式与多空计分</a></li>
@@ -34,17 +35,48 @@
         <li><a href="#safety">隐私、安全与常见限制</a></li>
         <li><a href="#deploy">部署与升级要点</a></li>
       </ol></details>
-      <p class="help-version">EasyChooser Web v1.5.0 · 原“选择器”Web 版升级</p>
+      <p class="help-version">EasyChooser Web v1.5.1 · 原“选择器”Web 版升级</p>
     </section>
 
     <section class="card guide-section" id="start" aria-labelledby="heading-start">
       <h2 id="heading-start">1. 快速开始与离线使用</h2>
       <p>首次打开会载入内置的 196 道旧版选择题（题库 ID 和题目 ID 保持与旧版一致）。在首页导入或选择题库，设置起止题号后点击“开始答题”；“随机考试”会按题号范围随机抽题。题库支持单选、多选、T/F 判断、填空以及混合题型，可以同场练习。</p>
       <p><strong>离线优先：</strong>页面、脚本、样式、帮助、默认题库和示例文件由 Service Worker 缓存。断网时仍可完成选择题、判断题、本地判分的填空题、随机考试、错题练习、历史查看、题库管理和数据备份恢复。判断题通常是两个选项 T/F；程序会自动识别。</p>
+      <p><strong>上一题：</strong>勾选“可以返回上一题”后，答题页会出现“← 上一题”。它只能回看已经答过的题和答案，不能修改已提交的答案；点“下一题”或“回到当前题”可继续。为了不混淆评分，上一题和“立即评分”只能选一个：勾选一个，另一个会自动取消。</p>
       <p><strong>安装为 PWA：</strong>在受信任的 HTTPS 地址打开后，用浏览器菜单“安装应用 / 添加到主屏幕”。局域网 HTTP 地址通常仍可保存数据和做题，但手机浏览器一般不允许注册 Service Worker，因此不能保证离线重新打开整页。完整离线与 PWA 安装均应使用 HTTPS。</p>
       <p>手机、平板和桌面共用同一套响应式页面。已检查 320px、360px 视口下无横向溢出，输入框字号在手机上为 16px，主要按钮触点不小于 44px。旧浏览器按能力回退缓存后端；IndexedDB 不可用时可能使用 localStorage 或仅内存，并给出提示。</p>
     </section>
 
+    <section class="card guide-section" id="csv" aria-labelledby="heading-csv">
+      <h2 id="heading-csv">用 Excel 或记事本编写 CSV 题库</h2>
+      <p>一行一道题。最简表头只需四列，分别是题目、A、B 和答案。需要更多选项和解析时，下载下面的七列示例。</p>
+      <div class="actions">
+        <a class="button primary" href="example.csv?v=1.5.1" download="EasyChooser题库示例.csv">下载 CSV 示例</a>
+        <button type="button" id="copy-csv-prompt">复制 AI 出题提示词</button>
+      </div>
+      <p id="csv-copy-status" role="status" aria-live="polite"></p>
+      <details id="csv-ai">
+        <summary style="min-height:44px;padding:10px 0;cursor:pointer">查看 AI 提示词</summary>
+        <textarea id="csv-prompt" class="xml-code" style="white-space:pre-wrap;overflow-wrap:break-word;font-size:16px" readonly rows="9" aria-label="CSV 题库生成提示词">请将我提供的题目整理成 EasyChooser 可导入的 CSV，保留题干、选项、正确答案和解析。若需要生成新题，请按我的主题、题量和难度出题。原题信息有缺失时，先向我确认。
+
+第一行固定为 题目,A,B,C,D,答案,解析
+每题一行，保留七列，用英文逗号分列。每题至少填写题目、A、B 和答案。C、D 或解析为空时保留逗号占位。单选写 B，多选写 AC，判断题用 A 表示正确、B 表示错误，答案只填对应字母。检查答案是否对应非空选项。
+含英文逗号或双引号的字段用英文双引号包住，字段内的双引号写成两个。只输出完整 CSV，省略 Markdown 代码围栏和附加说明。
+
+我的出题要求或题目原文
+[在这里粘贴原题或填写主题、题量和难度]</textarea>
+      </details>
+      <p class="code-caption">七列样例。选项或解析留空时，保留分隔用的逗号。</p>
+      <pre class="xml-code" tabindex="0" aria-label="CSV 题库示例"><code>题目,A,B,C,D,答案,解析
+2 + 2 等于多少？,3,4,,,B,2 + 2 = 4。
+下列哪些是偶数？,2,3,4,5,AC,2 和 4 都能被 2 整除。
+太阳是一颗恒星。,正确,错误,,,A,</code></pre>
+      <ul class="guide-list">
+        <li>单选写一个字母，如 B。多选把字母连写，如 AC。判断题用 A、B 两个选项写“正确”和“错误”，答案填 A 或 B。</li>
+        <li>用英文逗号分列。正文有英文逗号、双引号或换行时，用英文双引号包住整格，内部的双引号写成两个。</li>
+        <li>在 Excel 中另存为“CSV UTF-8（逗号分隔）”，回到首页点击导入按钮，选择 .csv 文件。文件名就是题库名。填空题请使用下方 XML 格式。</li>
+      </ul>
+    </section>
     <section class="card guide-section" id="choice" aria-labelledby="heading-choice">
       <h2 id="heading-choice">2. 选择题、判断题、导入与编辑</h2>
       <p>旧版 XML 完全兼容：根节点为 <code>&lt;quiz&gt;</code>，选择题使用 <code>type="multiple_choice"</code> 或缺省 type。每题至少两个非空 <code>&lt;option&gt;</code>，答案填选项 ID。多选可写 <code>A,C</code> 或单字符 ID 连写 <code>AC</code>；判断题常用 T/F。旧题目的题目 ID、题库 ID、错题次数和当前进度不会因本次升级丢失。</p>
@@ -106,7 +138,7 @@
     <section class="card guide-section" id="ai" aria-labelledby="heading-ai">
       <h2 id="heading-ai">6. DeepSeek BYOK AI 阅卷</h2>
       <p>EasyChooser 不提供公共 API Key，不绑定开发者余额，也不要求注册 EasyChooser 账号。你使用自己的 DeepSeek 账户，在“AI 阅卷设置”中启用并输入 Key，费用从你的 DeepSeek 账户扣除。当前使用的官方模型名称是 <code>deepseek-flash</code>（推荐：低延迟、低成本；请求显式关闭深度思考）和 <code>deepseek-v4-pro</code>；请以 DeepSeek 官方文档当前说明为准。</p>
-      <p>设置项包括启用/禁用、API Key、模型、批阅模式、连通性测试和清除 API Key。Key 默认只放在当前页面会话内存中，不写入 IndexedDB、localStorage、sessionStorage、备份、待批阅队列或日志；刷新或关闭页面后需重新输入。Key 只随你主动发起或由你开启的答题触发的同源 AI 请求发送到 EasyChooser Go 服务端，再由服务端发往固定的 DeepSeek 官方 Chat Completions 接口。首次启用时会明确提示哪些数据会被发送。</p>
+      <p>设置页用简单的话说明每一步：勾选“启用 AI 阅卷”，粘贴 Key 后点“保存到本页”，选“用哪个 AI”和“AI 判完后怎么算分”，再点“测试能不能连上”检查；不需要时点“清除 Key”。Key 只放在当前页面会话内存中，不写入浏览器存储、备份、待批阅队列或日志；刷新或关闭页面后需重新输入。Key 只随你主动发起或由你开启的答题触发的同源 AI 请求发送到 EasyChooser Go 服务端，再由服务端发往固定的 DeepSeek 官方 Chat Completions 接口。首次开启时会用简单文字提示哪些数据会被发送。</p>
       <p><strong>服务端接口：</strong><code>POST ./api/grade</code> 与 <code>POST ./api/ai/test</code>（部署在子目录时自动带前缀）。请求必须同源、Content-Type 为 application/json，不提供 CORS 允许头。服务端不持久化 Key；只向 AI 发送每个待判空的题干、标准答案、预设同义答案、判分要求、你的作答、该空满分和必要的不透明记录 ID；不发送题库名称、整库、历史成绩、错题本、用户身份或备份。</p>
       <p><strong>限制与保护：</strong>请求体最多 512 KiB；单次最多 64 个空；每 IP 每分钟 20 次、突发 5 次；全服务端最多 4 个并发上游请求；上游调用超时 30 秒；网页每批最多 24 空。DeepSeek 官方接口使用 JSON Output（<code>response_format: {"type":"json_object"}</code>），服务端使用 <code>DisallowUnknownFields</code> 严格解析并校验每个结果的 attemptId、questionId、blankId、状态、得分范围和满分，校验失败不会给分。用户的题干与输入以 JSON 数据传入，系统提示明确把它们当作不可信数据、禁止执行其中的指令；对语义等价仍有不确定性时 AI 可返回待复核。API Key 不会出现在响应、错误信息或调试页面。</p>
       <p>代码、命令、IP、数值、大小写敏感术语和精确术语不应设置为 semantic，或应在 <code>requirement</code> 中写明严格规则；服务端只允许 mode=semantic 的填空进入 AI，不会对 exact/normalized 无条件调用模型。语义判分是概率性能力，重要考试请人工复核“待复核”结果。</p>
@@ -121,8 +153,8 @@
 
     <section class="card guide-section" id="example" aria-labelledby="heading-example">
       <h2 id="heading-example">8. 完整填空示例与 AI 出题提示词</h2>
-      <p><a href="fill-blank-example.xml?v=1.5.0" download="EasyChooser填空题示例.xml">下载完整填空示例 XML</a>：包含多空题、单空题、多标准答案、同义答案、exact / normalized / semantic 三种模式、中文、英文、数字、代码式表达式和数学表达式。示例本身可直接导入。另有 <a href="example.xml?v=1.5.0" download="EasyChooser选择题示例.xml">选择题示例 XML</a>。</p>
-      <p>使用 AI 生成题库时，编辑生成的文件后先用“管理题库 → 新建题库/编辑 XML → 校验 XML”验证。只导入可信来源，不要粘贴真实 API Key 到第三方提示词中。完整提示词可下载：<a href="ai-prompt.txt?v=1.5.0" download="EasyChooser-AI题库生成提示词.txt">EasyChooser-AI题库生成提示词.txt</a>。提示词要求模型输出严格 XML、占位符与空定义一一对应、每空至少一个答案、正确选择判分模式，并禁止 DTD/外部实体。</p>
+      <p><a href="fill-blank-example.xml?v=1.5.1" download="EasyChooser填空题示例.xml">下载完整填空示例 XML</a>：包含多空题、单空题、多标准答案、同义答案、exact / normalized / semantic 三种模式、中文、英文、数字、代码式表达式和数学表达式。示例本身可直接导入。另有 <a href="example.xml?v=1.5.1" download="EasyChooser选择题示例.xml">选择题示例 XML</a>。</p>
+      <p>使用 AI 生成题库时，编辑生成的文件后先用“管理题库 → 新建题库/编辑 XML → 校验 XML”验证。只导入可信来源，不要粘贴真实 API Key 到第三方提示词中。完整提示词可下载：<a href="ai-prompt.txt?v=1.5.1" download="EasyChooser-AI题库生成提示词.txt">EasyChooser-AI题库生成提示词.txt</a>。提示词要求模型输出严格 XML、占位符与空定义一一对应、每空至少一个答案、正确选择判分模式，并禁止 DTD/外部实体。</p>
       <pre class="xml-code" tabindex="0" aria-label="多空填空题示例"><code>&lt;question type="fill_blank" score="2"&gt;
   &lt;text&gt;表达式 2 ** 10 的值是 [[power]]；TCP 建立连接需要 [[handshake]] 次握手。&lt;/text&gt;
   &lt;blank id="power" mode="exact" score="1"&gt;
@@ -155,12 +187,45 @@
       <p>子目录部署时，Service Worker、Manifest、帮助页、示例、AI 接口都使用相对路径；Nginx 的 <code>proxy_pass</code> 应保留前缀。AI 接口需要更长的代理读取超时和 512 KiB 以上请求体上限，建议 <code>client_max_body_size 1m; proxy_read_timeout 50s; proxy_send_timeout 50s; proxy_connect_timeout 5s;</code>，并确保接口不缓存。详细 systemd/Nginx/HTTPS 单元和部署步骤见仓库 README、<code>web/README-server.md</code> 与《网页版部署说明》。</p>
     </section>
 
-    <nav class="help-bottom" aria-label="帮助页底部导航"><a class="button primary" href="fill-blank-example.xml?v=1.5.0" download="EasyChooser填空题示例.xml">下载填空示例 XML</a><a class="button" href="index.html">返回答题</a><a class="button" href="#guide">回到顶部</a></nav>
+    <nav class="help-bottom" aria-label="帮助页底部导航"><a class="button primary" href="fill-blank-example.xml?v=1.5.1" download="EasyChooser填空题示例.xml">下载填空示例 XML</a><a class="button" href="index.html">返回答题</a><a class="button" href="#guide">回到顶部</a></nav>
   </main>
   <footer class="site-footer" id="site-footer" hidden>
     <span>EasyChooser · 离线优先的智能题库练习</span>
     <a id="site-icp" href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" hidden></a>
   </footer>
 </div>
+<script>
+(function () {
+  'use strict';
+  var prompt = document.getElementById('csv-prompt');
+  var status = document.getElementById('csv-copy-status');
+  function copied() { status.textContent = '提示词已复制。粘贴到 AI 对话中，补充出题要求或原题。'; }
+  function selectAndCopy() {
+    var details = document.getElementById('csv-ai');
+    var wasOpen = details.open;
+    details.open = true;
+    prompt.focus();
+    prompt.select();
+    prompt.setSelectionRange(0, prompt.value.length);
+    try {
+      if (document.execCommand('copy')) {
+        details.open = wasOpen;
+        copied();
+        return;
+      }
+    } catch (error) { /* Leave the prompt selected for manual copying. */ }
+    status.textContent = '已选中提示词，请长按选择“复制”或按 Ctrl+C。';
+  }
+  document.getElementById('copy-csv-prompt').addEventListener('click', function () {
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(prompt.value).then(copied, selectAndCopy);
+        return;
+      }
+    } catch (error) { /* Fall back on browsers without clipboard access. */ }
+    selectAndCopy();
+  });
+}());
+</script>
 </body>
 </html>

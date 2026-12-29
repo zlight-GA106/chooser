@@ -6,12 +6,12 @@
 
 ```bash
 sudo install -d -m 755 /opt/easychooser
-sudo install -m 755 ./easychooser-web-v1.5.0-linux-amd64 /opt/easychooser/easychooser-web
+sudo install -m 755 ./easychooser-web-v1.5.1-linux-amd64 /opt/easychooser/easychooser-web
 id -u easychooser >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin easychooser
 /opt/easychooser/easychooser-web -version
 ```
 
-`-version` 应显示 EasyChooser server `1.5.0`。程序内嵌静态前端，不需要 Go、Node.js、Python 或数据库运行时，也不需要配置页面目录。
+`-version` 应显示 EasyChooser server `1.5.1`。程序内嵌静态前端，不需要 Go、Node.js、Python 或数据库运行时，也不需要配置页面目录。
 
 ## 2. systemd
 
@@ -31,7 +31,7 @@ curl -f http://127.0.0.1:8088/healthz
 curl -f http://127.0.0.1:8088/api/version
 ```
 
-`/api/version` 应返回 `name: EasyChooser`、`version: 1.5.0`、`backend: go`、`storage: browser-local`。服务状态和日志：
+`/api/version` 应返回 `name: EasyChooser`、`version: 1.5.1`、`backend: go`、`storage: browser-local`。服务状态和日志：
 
 ```bash
 sudo systemctl status easychooser --no-pager
@@ -92,7 +92,7 @@ curl -f https://easychooser.zlight106.cn/chooser/sw.js
 
 ## 5. 静态部署说明
 
-纯静态 Nginx/对象存储部署可使用 `easychooser-web-v1.5.0.zip`，支持全部本地选择题/填空题判分、错题、历史、PWA 和备份。**纯静态部署没有 `/api/grade` 与 `/api/ai/test`，因此不能使用 DeepSeek AI 阅卷**；填空题 semantic 空会保留为待批阅。若需要 AI 阅卷，请部署 Go 服务端（可放在 Nginx 后）。
+纯静态 Nginx/对象存储部署可使用 `easychooser-web-v1.5.1.zip`，支持全部本地选择题/填空题判分、错题、历史、PWA 和备份。**纯静态部署没有 `/api/grade` 与 `/api/ai/test`，因此不能使用 DeepSeek AI 阅卷**；填空题 semantic 空会保留为待批阅。若需要 AI 阅卷，请部署 Go 服务端（可放在 Nginx 后）。
 
 站点备案号在纯静态部署中编辑 `site-config.js` 的 `window.CHOOSER_SITE_ICP`，填写真实备案号；留空时页脚隐藏。不要编造备案号。
 
@@ -102,7 +102,7 @@ curl -f https://easychooser.zlight106.cn/chooser/sw.js
 
 ```bash
 sudo cp -p /opt/easychooser/easychooser-web /opt/easychooser/easychooser-web.previous
-sudo install -m 755 ./easychooser-web-v1.5.0-linux-amd64 /opt/easychooser/easychooser-web.next
+sudo install -m 755 ./easychooser-web-v1.5.1-linux-amd64 /opt/easychooser/easychooser-web.next
 sudo systemctl stop easychooser
 sudo mv /opt/easychooser/easychooser-web.next /opt/easychooser/easychooser-web
 sudo systemctl start easychooser

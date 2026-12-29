@@ -1,12 +1,12 @@
 /* No framework, no analytics. ES5 syntax for the existing Android/Chrome 61 target. */
 (function () {
   'use strict';
-  var C = window.ChooserCore, AI = window.ChooserAI, state, store, view = 'home', ready = false, working = false;
+  var C = window.ChooserCore, AI = window.ChooserAI, CSV = window.ChooserCsv, state, store, view = 'home', ready = false, working = false;
   var app = document.getElementById('app'), notice = document.getElementById('notice'), modal = document.getElementById('modal');
   var ui = { start: 1, end: 0, bank: '', minimum: 1, wrongPage: 0, manageQuery: '', detailId: '', detailQuery: '', detailPage: 0, historyPage: 0, aiFailedKeys: [], aiJob: { busy: false, total: 0, done: 0 } };
   var modalReturnFocus = null, modalKind = '', renameId = '', editor = null, aiRunning = false, draftTimer = null, draftDirty = false, aiTestBusy = false, aiTestToken = 0;
   var AI_BATCH_SIZE = 24;
-  var AI_DISCLOSURE = '启用 AI 阅卷后，只有填空题中明确设置为 semantic 且本地无法匹配的空，才会把题干、标准答案、判分要求和你这一空的作答发送到 DeepSeek 官方 API。不会上传题库名称、完整题库、历史成绩、错题本、设备标识或账号信息。API Key 仅保存在当前页面内存，刷新或关闭页面即清除。是否启用？';
+  var AI_DISCLOSURE = '开启后，需要 AI 判分的填空题会把题目、标准答案和你的填写发给 DeepSeek。不会发送题库名称、成绩或账号信息。API Key 只在当前页面有效，刷新或关闭页面后要重新填写。确定开启吗？';
   var EXAMPLE_XML = '<?xml version="1.0" encoding="UTF-8"?>\n<quiz title="新题库">\n  <question type="multiple_choice" score="1">\n    <text>2 + 2 等于多少？</text>\n    <option id="A">3</option>\n    <option id="B">4</option>\n    <option id="C">5</option>\n    <option id="D">6</option>\n    <answer>B</answer>\n    <explanation>2 + 2 = 4。</explanation>\n  </question>\n  <question type="fill_blank" score="2">\n    <text>在 Python 3 中，表达式 2 ** 10 的值是 [[power]]；TCP 建立连接需要 [[handshake]] 次握手。</text>\n    <blank id="power" mode="exact" score="1"><answer>1024</answer></blank>\n    <blank id="handshake" mode="normalized" score="1"><answer>3</answer><synonym>三次</synonym><requirement>填写整数 3 或中文“三次”。</requirement></blank>\n    <explanation>2 的 10 次方等于 1024；TCP 使用三次握手。</explanation>\n  </question>\n  <question type="fill_blank" score="1">\n    <text>DHCP 的中文全称是 [[dhcp]]。</text>\n    <blank id="dhcp" mode="semantic" score="1"><answer>动态主机配置协议</answer><synonym>动态主机设置协议</synonym><requirement>必须写出中文全称；只描述功能不得分。</requirement></blank>\n    <explanation>DHCP 是动态主机配置协议。</explanation>\n  </question>\n</quiz>';
 
   function esc(value) { return String(value == null ? '' : value).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
@@ -56,7 +56,7 @@
   }
   function checked(flag) { return flag ? ' checked' : ''; }
   function settings() {
-    return '<div class="settings" aria-label="答题选项"><label class="check-label"><input type="checkbox" id="show-answers" data-setting="ShowAnswers"' + checked(state.ShowAnswers) + '>显示答案</label><label class="check-label"><input type="checkbox" id="immediate-score" data-setting="ImmediateScoring"' + checked(state.ImmediateScoring) + '>立即评分</label></div>';
+    return '<div class="settings" aria-label="答题选项"><label class="check-label"><input type="checkbox" id="allow-previous" data-setting="AllowPreviousQuestion"' + checked(state.AllowPreviousQuestion) + '>可以返回上一题</label><label class="check-label"><input type="checkbox" id="immediate-score" data-setting="ImmediateScoring"' + checked(state.ImmediateScoring) + '>立即评分</label><label class="check-label"><input type="checkbox" id="show-answers" data-setting="ShowAnswers"' + checked(state.ShowAnswers) + '>显示答案</label></div><p class="settings-hint">「可以返回上一题」和「立即评分」只能选一个；勾选一个，另一个会自动取消。</p>';
   }
   function pendingItems() { return C.pendingItems(state); }
   function pendingCount() { return pendingItems().length; }
@@ -78,15 +78,15 @@
   }
 
   function aiProblem() {
-    if (!state.AI.Enabled) return 'AI 阅卷尚未启用，可在“AI 阅卷设置”中启用。';
-    if (!AI || !AI.hasKey()) return '本页内存中还没有 DeepSeek API Key，请先到“AI 阅卷设置”填写。';
-    if (!isOnline()) return '当前处于离线状态，作答已安全保存在待批阅列表，联网后再批量阅卷。';
+    if (!state.AI.Enabled) return 'AI 阅卷还没有开启。请到“AI 阅卷设置”里开启。';
+    if (!AI || !AI.hasKey()) return '本页还没有填写 DeepSeek API Key。请到“AI 阅卷设置”里填写。';
+    if (!isOnline()) return '现在没有网络。答案已经保存好，联网后再来点“批量 AI 阅卷”。';
     return '';
   }
   function aiConfigSummary() {
-    if (!state.AI.Enabled) return 'AI 阅卷未启用' + (pendingCount() ? '（有 ' + pendingCount() + ' 空待批阅）' : '');
-    if (!AI.hasKey()) return '已启用 AI 阅卷；本页尚未提供 API Key';
-    return 'AI 阅卷已启用；API Key 仅在当前页面内存中';
+    if (!state.AI.Enabled) return 'AI 阅卷没有开启' + (pendingCount() ? '（有 ' + pendingCount() + ' 个空等你确认）' : '');
+    if (!AI.hasKey()) return 'AI 阅卷已开启，但本页还没填 Key';
+    return 'AI 阅卷已开启（Key 只在本页有效）';
   }
 
   function renderHome() {
@@ -97,7 +97,7 @@
     app.innerHTML = '<section class="card"><div class="card-title"><h1>EasyChooser</h1>' + button('管理题库', 'manage', false) + '</div>' +
       '<p class="home-tagline">离线优先的智能题库练习</p>' +
       '<div class="field"><label for="bank-picker">选择已有题库</label><select id="bank-picker"' + (bank ? '' : ' disabled') + '>' + (options || '<option>请先导入题库</option>') + '</select></div>' +
-      '<button type="button" class="upload" data-act="import" title="选择 XML 文件或拖入窗口">＋ 导入 XML 题库</button>' +
+      '<button type="button" class="upload" data-act="import" title="选择 CSV 或 XML 文件，或拖入窗口">＋ 导入题库（CSV / XML）</button>' +
       '<div class="range"><div class="field"><label for="range-start">起始题号</label><input id="range-start" type="number" min="1" max="' + (bank ? bank.Questions.length : 1) + '" step="1" inputmode="numeric" value="' + esc(ui.start) + '"' + (bank ? '' : ' disabled') + '></div>' +
       '<div class="field"><label for="range-end">结束题号</label><input id="range-end" type="number" min="1" max="' + (bank ? bank.Questions.length : 1) + '" step="1" inputmode="numeric" value="' + esc(ui.end || '') + '"' + (bank ? '' : ' disabled') + '></div></div>' +
       '<p class="range-hint">' + (bank ? '共 ' + bank.Questions.length + ' 题 · 混合题型按题内分值计分' : '请先导入 XML 题库') + '</p>' + settings() +
@@ -193,26 +193,39 @@
     var s = state.Active, bank = activeBank();
     if (!s || !bank) { show('home'); return; }
     if (s.Completed && !s.FeedbackPending) { show('result'); return; }
-    var q = C.current(bank, s), pending = s.FeedbackPending, attempt = pending ? s.Attempts[s.Position - 1] : null;
-    var chosen = pending ? attempt.Selected : s.Draft, number = pending ? s.Position : s.Position + 1, fill = isFill(q);
-    var fillValues = fill ? (pending ? attempt.Blanks.map(function (b) { return b.Answer; }) : fillValuesFor(q, s.Draft)) : [];
+    var reviewing = C.isReviewing(s), pending = s.FeedbackPending;
+    var q = C.displayed(bank, s), attempt = reviewing ? C.displayedAttempt(s) : (pending ? s.Attempts[s.Position - 1] : null);
+    var showAttempt = reviewing || pending;
+    var chosen = showAttempt ? attempt.Selected : s.Draft, number = C.displayedIndex(s) + 1, fill = isFill(q);
+    var fillValues = fill ? (showAttempt ? attempt.Blanks.map(function (b) { return b.Answer; }) : fillValuesFor(q, s.Draft)) : [];
     var readyToSubmit = fill ? allFilled(q, fillValues) : !!(chosen && chosen.length);
     var options = '';
     if (!fill) {
       options = q.Options.map(function (o) {
         var picked = chosen.indexOf(o.Id) >= 0, correct = q.Answers.indexOf(o.Id) >= 0;
-        var cls = 'option' + (picked ? ' selected' : '') + (pending && correct ? ' correct-option' : '') + (pending && picked && !correct ? ' wrong-option' : '');
+        var cls = 'option' + (picked ? ' selected' : '') + (showAttempt && correct ? ' correct-option' : '') + (showAttempt && picked && !correct ? ' wrong-option' : '');
         var mark = q.Answers.length > 1 ? (picked ? '☑' : '□') : (picked ? '●' : '○');
-        return '<button type="button" class="' + cls + '" data-act="option" data-id="' + esc(o.Id) + '" aria-pressed="' + picked + '"' + (pending ? ' disabled' : '') + '><span class="mark" aria-hidden="true">' + mark + '</span><span>' + esc(o.Id) + '. ' + esc(o.Text) + (pending && correct ? ' ✓' : (pending && picked && !correct ? ' ×' : '')) + '</span></button>';
+        return '<button type="button" class="' + cls + '" data-act="option" data-id="' + esc(o.Id) + '" aria-pressed="' + picked + '"' + (showAttempt ? ' disabled' : '') + '><span class="mark" aria-hidden="true">' + mark + '</span><span>' + esc(o.Id) + '. ' + esc(o.Text) + (showAttempt && correct ? ' ✓' : (showAttempt && picked && !correct ? ' ×' : '')) + '</span></button>';
       }).join('');
     }
-    var questionHtml = fill ? '<div class="question-text fill-question" role="group" aria-label="填空题干">' + fillStem(q, fillValues, pending) + '</div>' : '<h3 class="question-text">' + esc(q.Text) + '</h3>';
-    var feedback = pending ? (fill ? fillFeedback(q, attempt) : choiceFeedback(q, attempt, chosen)) : (state.ShowAnswers ? answerPanel(q) : '');
+    var questionHtml = fill ? '<div class="question-text fill-question" role="group" aria-label="填空题干">' + fillStem(q, fillValues, showAttempt) + '</div>' : '<h3 class="question-text">' + esc(q.Text) + '</h3>';
+    var feedback = showAttempt ? (fill ? fillFeedback(q, attempt) : choiceFeedback(q, attempt, chosen)) : (state.ShowAnswers ? answerPanel(q) : '');
+    var banner = reviewing ? '<div class="review-banner" role="status"><strong>正在看第 ' + number + ' 题</strong><span>这题已经答过，答案不能修改。可以继续看下一题，或者回到当前题。</span></div>' : '';
     var submitText = pending ? (s.Completed ? '查看成绩 →' : '下一题 →') : (state.ImmediateScoring ? '提交答案' : (s.Position === s.QuestionIds.length - 1 ? '完成并结算 →' : '提交并下一题 →'));
+    var actions = '';
+    if (state.AllowPreviousQuestion && !state.ImmediateScoring) actions += button('← 上一题', 'previous', false, (C.canGoPrevious(s) && !pending) ? '' : ' disabled');
+    if (reviewing) {
+      var atLastReview = s.ViewIndex === s.Position - 1;
+      actions += button(atLastReview ? '回到当前题 →' : '下一题 →', 'next-review', true);
+      if (!atLastReview) actions += button('回到当前题', 'go-current', false);
+      actions += button('保存并返回', 'pause', false);
+    } else {
+      actions += button('保存并返回', 'pause', false) + button('提前交卷', 'finish', false) + button(submitText, pending ? 'next' : 'submit', true, !pending && !readyToSubmit ? ' disabled' : '');
+    }
     app.innerHTML = '<section class="card"><p class="quiz-meta">' + esc(s.Mode + ' / ' + bank.Name) + '</p><div class="quiz-heading"><h2>第 ' + number + ' 题 / ' + s.QuestionIds.length + '</h2><span class="badge">' + esc(questionBadge(q)) + '</span></div>' +
       '<div class="progress" role="progressbar" aria-label="已提交题数" aria-valuemin="0" aria-valuemax="' + s.QuestionIds.length + '" aria-valuenow="' + s.Position + '"><span style="width:' + (100 * s.Position / s.QuestionIds.length).toFixed(2) + '%"></span></div>' +
-      questionHtml + (fill ? '' : '<div id="options">' + options + '</div>') + feedback + settings() +
-      '<div class="actions">' + button('保存并返回', 'pause', false) + button('提前交卷', 'finish', false) + button(submitText, pending ? 'next' : 'submit', true, !pending && !readyToSubmit ? ' disabled' : '') + '</div></section><p class="quiz-footer">原题号 ' + q.Number + ' · 已提交 ' + s.Position + ' 题 · 累计得分 ' + fm(C.score(s)) + ' / ' + fm(C.maxScore(bank, s)) + ' 分</p>';
+      banner + questionHtml + (fill ? '' : '<div id="options">' + options + '</div>') + feedback + settings() +
+      '<div class="actions">' + actions + '</div></section><p class="quiz-footer">原题号 ' + q.Number + ' · 已提交 ' + s.Position + ' 题 · 累计得分 ' + fm(C.score(s)) + ' / ' + fm(C.maxScore(bank, s)) + ' 分</p>';
   }
   function reviewAttempt(q, attempt, meta) {
     var fill = isFill(q);
@@ -287,7 +300,7 @@
     var query = ui.manageQuery.toLowerCase(), banks = state.Banks.filter(function (b) {
       return !query || b.Name.toLowerCase().indexOf(query) >= 0 || b.Questions.some(function (q) { return questionMatches(q, query); });
     });
-    app.innerHTML = '<section class="card"><div class="card-title"><h1>题库管理</h1>' + button('返回首页', 'home', false) + '</div><div class="actions manage-tools">' + button('新建题库', 'new-bank', true) + button('导入 XML', 'import', false) + button('备份全部数据', 'backup', false) + button('恢复数据备份', 'restore', false) + '</div>' +
+    app.innerHTML = '<section class="card"><div class="card-title"><h1>题库管理</h1>' + button('返回首页', 'home', false) + '</div><div class="actions manage-tools">' + button('新建题库', 'new-bank', true) + button('导入 CSV / XML', 'import', false) + button('备份全部数据', 'backup', false) + button('恢复数据备份', 'restore', false) + '</div>' +
       '<div class="search-row"><div class="field"><label for="bank-search">查询题库</label><input id="bank-search" type="search" value="' + esc(ui.manageQuery) + '" placeholder="题库名称或题目内容" maxlength="200"></div>' + button('搜索', 'search-banks', true) + (ui.manageQuery ? button('清除', 'clear-bank-search', false) : '') + '</div><p class="small muted">共 ' + state.Banks.length + ' 个题库，当前显示 ' + banks.length + ' 个</p>' +
       banks.map(function (b) {
         var id = ' data-id="' + esc(b.Id) + '"';
@@ -418,7 +431,7 @@
   function closeModal() { modal.hidden = true; modal.innerHTML = ''; modalKind = ''; renameId = ''; if (modalReturnFocus && document.documentElement.contains(modalReturnFocus)) modalReturnFocus.focus(); }
   function choose(id) {
     var s = state.Active;
-    if (!s || s.Completed || s.FeedbackPending) return;
+    if (!s || s.Completed || s.FeedbackPending || C.isReviewing(s)) return;
     var q = C.current(activeBank(), s);
     if (isFill(q) || !q.Options.some(function (o) { return o.Id === id; })) return;
     if (q.Answers.length === 1) s.Draft = [id];
@@ -438,7 +451,7 @@
   }
   function updateDraftFromInput(input) {
     var s = state.Active;
-    if (!s || s.Completed || s.FeedbackPending) return;
+    if (!s || s.Completed || s.FeedbackPending || C.isReviewing(s)) return;
     var q = C.current(activeBank(), s), index = Number(input.getAttribute('data-fill-index'));
     if (!isFill(q) || !(index >= 0 && index < q.Blanks.length)) return;
     s.Draft = fillValuesFor(q, s.Draft); s.Draft[index] = input.value;
@@ -512,10 +525,10 @@
     else if (view === 'result') renderResult();
     else if (view === 'history') renderHistory();
     else if (view === 'wrong') renderWrongs();
-    else if (view === 'quiz' && state.Active && state.Active.FeedbackPending && !editing) renderQuiz();
+    else if (view === 'quiz' && state.Active && (state.Active.FeedbackPending || C.isReviewing(state.Active)) && !editing) renderQuiz();
   }
   function submit() {
-    if (view !== 'quiz' || !state.Active || state.Active.Completed || state.Active.FeedbackPending || working) return;
+    if (view !== 'quiz' || !state.Active || state.Active.Completed || state.Active.FeedbackPending || C.isReviewing(state.Active) || working) return;
     var s = state.Active, q = C.current(activeBank(), s), attempt;
     if (isFill(q) && !allFilled(q, s.Draft)) return;
     if (!isFill(q) && !(s.Draft && s.Draft.length)) return;
@@ -526,6 +539,7 @@
     if (isFill(q)) maybeAutoGrade(s.BankId, s.SessionId, attempt.AttemptId);
   }
   function finish() {
+    if (!state.Active || C.isReviewing(state.Active)) { showNotice('正在查看已答过的题目，请先回到当前题再交卷。', false); return; }
     if (!window.confirm('现在交卷？当前已填写的答案会提交，其余未答题按 0 分计算。')) return;
     var s = state.Active, bank = activeBank(), attempt = null, q = null;
     try { q = s && !s.FeedbackPending && !s.Completed ? C.current(bank, s) : null; } catch (error) { q = null; }
@@ -570,9 +584,9 @@
     var imported = 0, duplicate = 0, errors = [], chain = Promise.resolve();
     Array.prototype.slice.call(files).forEach(function (file) {
       chain = chain.then(function () {
-        if (!/\.xml$/i.test(file.name)) throw new Error('请选择 XML 题库文件。');
+        if (!/\.(xml|csv)$/i.test(file.name)) throw new Error('请选择 CSV 或 XML 题库文件。');
         return readFile(file).then(function (xml) {
-          var bank = C.parseXml(xml, file.name), exists = bankById(bank.Id);
+          var bank = /\.csv$/i.test(file.name) ? CSV.parse(xml, file.name) : C.parseXml(xml, file.name), exists = bankById(bank.Id);
           if (exists) { state.SelectedBankId = exists.Id; duplicate++; return; }
           var base = bank.Name, suffix = 2;
           while (state.Banks.some(function (b) { return b.Name === bank.Name; })) bank.Name = base + ' (' + suffix++ + ')';
@@ -596,26 +610,27 @@
     }).then(function () { working = false; app.className = ''; }, function (error) { working = false; app.className = ''; showNotice('恢复失败：' + errorText(error), true); });
   }
 
-  function aiKeyStatusText() { return AI.hasKey() ? '已配置：API Key 仅保存在当前页面内存中，刷新或关闭页面后清除。' : '当前页面尚未配置 API Key。'; }
+  function aiKeyStatusText() { return AI.hasKey() ? 'Key 已填写（不会显示）。刷新或关闭页面后需要重新填写。' : '本页还没有填写 Key。'; }
   function setAIMessage(text, error) {
     var target = byId('ai-test-message'); if (!target) return;
     target.textContent = text || ''; target.className = 'editor-message ' + (error ? 'error-text' : (text ? 'success-text' : '')); target.hidden = !text;
   }
   function updateAIKeyLabel() { var target = byId('ai-key-status'); if (target) target.textContent = aiKeyStatusText(); }
   function renderAI() {
-    var models = C.AI_MODELS || ['deepseek-flash', 'deepseek-v4-pro'];
     app.innerHTML = '<section class="card ai-settings"><div class="card-title"><h1>AI 阅卷设置</h1>' + button('返回首页', 'home', false) + '</div>' +
       '<div class="settings ai-toggle"><label class="check-label"><input type="checkbox" id="ai-enabled"' + checked(state.AI.Enabled) + '>启用 AI 阅卷</label></div>' +
-      '<p class="analysis-box" id="ai-privacy-note">仅当填空题的某个空明确设置为 <code>semantic</code>、且本地无法匹配时，才会把题干、标准答案、预设同义答案、判分要求和你这一空的作答，经本服务转发到 DeepSeek 官方接口。不会上传题库名称、完整题库、历史成绩、错题本、设备标识或账号信息。</p>' +
-      '<p class="analysis-box warning-box">DeepSeek 按 token 计费，费用从你自己的 DeepSeek 账户扣除。EasyChooser 不提供公共 Key，也不保存或代管你的账户。</p>' +
-      '<div class="field"><label for="ai-key-input">DeepSeek API Key</label><input id="ai-key-input" type="password" value="" placeholder="' + (AI.hasKey() ? '已在本页内存中（不会回显）' : '请输入你的 DeepSeek API Key') + '" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+      '<p class="analysis-box" id="ai-privacy-note">开启后，只有题库里标记为“AI 判分”的填空题才会请 DeepSeek 帮忙判断。发给 DeepSeek 的只有：题目、标准答案和你的填写。不会发送题库名称、成绩或账号信息。</p>' +
+      '<p class="analysis-box warning-box">这一步需要你自己的 DeepSeek 账号。费用由 DeepSeek 按用量收取，EasyChooser 不收钱，也没有公共 Key。</p>' +
+      '<div class="field"><label for="ai-key-input">DeepSeek API Key</label><input id="ai-key-input" type="password" value="" placeholder="' + (AI.hasKey() ? '已填写（不会显示）' : '粘贴 API Key') + '" autocomplete="new-password" autocapitalize="off" autocorrect="off" spellcheck="false"></div>' +
+      '<p class="field-help">在 DeepSeek 官网登录后创建 Key，再复制粘贴到这里。<a href="https://platform.deepseek.com/api_keys" target="_blank" rel="noopener noreferrer">去 DeepSeek 获取 Key</a></p>' +
       '<p class="small muted" id="ai-key-status">' + esc(aiKeyStatusText()) + '</p>' +
-      '<div class="field"><label for="ai-model">模型</label><select id="ai-model" data-ai-setting="Model"><option value="deepseek-flash"' + (state.AI.Model === 'deepseek-flash' ? ' selected' : '') + '>deepseek-flash（推荐）</option><option value="deepseek-v4-pro"' + (state.AI.Model === 'deepseek-v4-pro' ? ' selected' : '') + '>deepseek-v4-pro（更强）</option></select></div>' +
-      '<div class="field"><label for="ai-mode">批阅模式</label><select id="ai-mode" data-ai-setting="Mode"><option value="auto"' + (state.AI.Mode === 'auto' ? ' selected' : '') + '>自动采用可靠结果</option><option value="confirm"' + (state.AI.Mode === 'confirm' ? ' selected' : '') + '>AI 仅提供建议，须人工确认后计分</option></select></div>' +
-      '<p class="small muted">JSON Output 模式返回结构化结果；服务端会检查题目 ID、填空 ID、状态、得分范围与满分。请求显式关闭深度思考，以降低延迟和费用。代码、命令、IP、数值和精确术语只在题目明确设置 semantic 时才会进入 AI，并严格按题干与判分要求判断。</p>' +
+      '<div class="field"><label for="ai-model">用哪个 AI</label><select id="ai-model" data-ai-setting="Model"><option value="deepseek-flash"' + (state.AI.Model === 'deepseek-flash' ? ' selected' : '') + '>deepseek-flash（推荐）</option><option value="deepseek-v4-pro"' + (state.AI.Model === 'deepseek-v4-pro' ? ' selected' : '') + '>deepseek-v4-pro（更强）</option></select></div>' +
+      '<p class="small muted">推荐第一个，速度更快、费用更低。</p>' +
+      '<div class="field"><label for="ai-mode">AI 判完后怎么算分？</label><select id="ai-mode" data-ai-setting="Mode"><option value="auto"' + (state.AI.Mode === 'auto' ? ' selected' : '') + '>直接算成绩（推荐）</option><option value="confirm"' + (state.AI.Mode === 'confirm' ? ' selected' : '') + '>先给我看，我确认后再算成绩</option></select></div>' +
+      '<p class="small muted">拿不准时，选“先给我看”更稳妥。</p>' +
       '<p id="ai-test-message" class="editor-message" role="status" hidden></p>' +
-      '<div class="actions">' + button('保存在当前页面', 'save-ai-key', true) + button('测试连通性', 'test-ai', false, ' id="ai-test-button"') + button('清除 API Key', 'clear-ai-key', false) + button('查看待批阅', 'pending', false) + '</div>' +
-      '<p class="storage-note">API Key 不写入 IndexedDB、localStorage、sessionStorage、备份、待批阅队列或日志。请通过 HTTPS 使用本站。官方文档：<a href="https://api-docs.deepseek.com/zh-cn/" target="_blank" rel="noopener noreferrer">api-docs.deepseek.com</a>。</p></section>';
+      '<div class="actions">' + button('保存到本页', 'save-ai-key', true) + button('测试能不能连上', 'test-ai', false, ' id="ai-test-button"') + button('清除 Key', 'clear-ai-key', false) + button('查看待批阅', 'pending', false) + '</div>' +
+      '<p class="storage-note">Key 只记在当前页面里。刷新、关闭页面或换电脑后，要重新填写。它不会存进题库，也不会出现在备份文件里。请在网址以 <strong>https://</strong> 开头的页面填写。更多说明见<a href="help.html">帮助</a>。</p></section>';
   }
   function renderPending() {
     var items = pendingItems(), blocked = aiProblem(), failedPending = [], failedMap = {};
@@ -677,7 +692,13 @@
     if (action === 'restore') { byId('backup-input').click(); return; }
     if (action === 'reload') { window.location.reload(); return; }
     if (!ready || working) return;
-    if (action === 'home') { if (view === 'quiz') { flushDraftPersist(); } show('home'); return; }
+    if (action === 'home') {
+      if (view === 'quiz') {
+        flushDraftPersist();
+        if (state.Active && C.isReviewing(state.Active)) { C.goCurrent(state); persist(); }
+      }
+      show('home'); return;
+    }
     if (action === 'manage') { show('manage'); return; }
     if (action === 'ai') { show('ai'); return; }
     if (action === 'pending') { show('pending'); return; }
@@ -709,13 +730,26 @@
     if (action === 'open-current') {
       s = state.Active;
       if (!s) { show('home'); return; }
+      if (C.isReviewing(s)) { C.goCurrent(state); persist(); }
       if (s.Completed && !s.FeedbackPending) show('result'); else show('quiz');
       return;
+    }
+    if (action === 'previous') {
+      C.goPrevious(state); persist(); show('quiz', true); return;
+    }
+    if (action === 'next-review') {
+      C.goNextReview(state); persist(); show('quiz', true); return;
+    }
+    if (action === 'go-current') {
+      C.goCurrent(state); persist(); show('quiz', true); return;
     }
     if (action === 'option') { choose(element.getAttribute('data-id')); return; }
     if (action === 'submit') { submit(); return; }
     if (action === 'next') { if (state.Active.FeedbackPending) { C.advance(state); persist(); show(state.Active.Completed ? 'result' : 'quiz'); } return; }
-    if (action === 'pause') { flushDraftPersist(); persist(); show('home'); return; }
+    if (action === 'pause') {
+      if (state.Active && C.isReviewing(state.Active)) C.goCurrent(state);
+      flushDraftPersist(); persist(); show('home'); return;
+    }
     if (action === 'finish') { finish(); return; }
     if (action === 'wrong' || action === 'wrong-current') { if (action === 'wrong-current') ui.bankFilter = state.Active ? state.Active.BankId : ''; ui.wrongPage = 0; show('wrong'); return; }
     if (action === 'filter') {
@@ -746,19 +780,19 @@
     if (action === 'history-prev' || action === 'history-next') { ui.historyPage += action === 'history-prev' ? -1 : 1; show('history'); return; }
     if (action === 'save-ai-key') {
       input = byId('ai-key-input'); key = trim(input.value);
-      if (!key) { setAIMessage('请先输入 DeepSeek API Key。', true); return; }
-      AI.setKey(key); input.value = ''; renderAI(); setAIMessage('API Key 已保存在当前页面内存中。刷新或关闭页面后清除。', false); return;
+      if (!key) { setAIMessage('请先粘贴 DeepSeek API Key。', true); return; }
+      AI.setKey(key); input.value = ''; renderAI(); setAIMessage('Key 已保存，只在本页有效。刷新或关闭页面后需要重新填写。', false); return;
     }
-    if (action === 'clear-ai-key') { AI.clearKey(); if (byId('ai-key-input')) byId('ai-key-input').value = ''; renderAI(); setAIMessage('已清除当前页面内存中的 API Key。', false); return; }
+    if (action === 'clear-ai-key') { AI.clearKey(); if (byId('ai-key-input')) byId('ai-key-input').value = ''; renderAI(); setAIMessage('Key 已清除。', false); return; }
     if (action === 'test-ai') {
-      if (aiTestBusy) { showNotice('连通性测试正在进行中。', false); return; }
+      if (aiTestBusy) { showNotice('正在测试，请稍等。', false); return; }
       input = byId('ai-key-input'); key = input ? trim(input.value) : '';
       if (key) { AI.setKey(key); input.value = ''; }
-      if (!AI.hasKey()) { setAIMessage('请先输入 DeepSeek API Key。', true); return; }
+      if (!AI.hasKey()) { setAIMessage('请先粘贴 DeepSeek API Key。', true); return; }
       aiTestBusy = true; aiTestToken++; var token = aiTestToken; var testButton = byId('ai-test-button'); if (testButton) testButton.disabled = true;
-      updateAIKeyLabel(); setAIMessage('正在测试 DeepSeek 连通性…', false);
+      updateAIKeyLabel(); setAIMessage('正在测试，请稍等…', false);
       AI.test(state.AI.Model).then(function (result) {
-        if (token === aiTestToken && view === 'ai') { setAIMessage('连接成功：' + result.model + ' 已响应。此测试消耗少量 token。', false); updateAIKeyLabel(); }
+        if (token === aiTestToken && view === 'ai') { setAIMessage('连接成功，可以使用。', false); updateAIKeyLabel(); }
       }, function (error) {
         if (token === aiTestToken && view === 'ai') { setAIMessage('连接失败：' + errorText(error), true); updateAIKeyLabel(); }
       }).then(function () { if (token === aiTestToken) { aiTestBusy = false; var btn = byId('ai-test-button'); if (btn) btn.disabled = false; } });
@@ -804,13 +838,26 @@
     if (el.id === 'ai-enabled') {
       if (el.checked && !state.AI.Enabled) {
         if (!window.confirm(AI_DISCLOSURE)) { el.checked = false; return; }
-        state.AI.Enabled = true; persist(); showNotice('已启用 AI 阅卷。请在本页输入 DeepSeek API Key；Key 不会写入浏览器存储。', false);
-      } else { state.AI.Enabled = false; persist(); showNotice('已禁用 AI 阅卷。待批阅记录仍会保留，可随时重新启用。', false); }
+        state.AI.Enabled = true; persist(); showNotice('已开启 AI 阅卷。请在本页填写 DeepSeek API Key。', false);
+      } else { state.AI.Enabled = false; persist(); showNotice('已关闭 AI 阅卷。待批阅的题目会保留，可以随时再开启。', false); }
       return;
     }
     var aiSetting = el.getAttribute('data-ai-setting');
     if (aiSetting) { if (aiSetting === 'Model') state.AI.Model = C.AI_MODELS.indexOf(el.value) >= 0 ? el.value : C.AI_MODELS[0]; if (aiSetting === 'Mode') state.AI.Mode = el.value === 'confirm' ? 'confirm' : 'auto'; persist(); return; }
-    if (setting) { state[setting] = !!el.checked; persist(); if (view === 'quiz') show('quiz', true); }
+    if (setting) {
+      var flag = !!el.checked;
+      if (setting === 'AllowPreviousQuestion') {
+        state.AllowPreviousQuestion = flag;
+        if (flag) state.ImmediateScoring = false;
+      } else if (setting === 'ImmediateScoring') {
+        state.ImmediateScoring = flag;
+        if (flag) state.AllowPreviousQuestion = false;
+      } else state[setting] = flag;
+      if ((!state.AllowPreviousQuestion || state.ImmediateScoring) && state.Active && state.Active.ViewIndex !== null) state.Active.ViewIndex = null;
+      persist();
+      if (view === 'quiz') show('quiz', true);
+      else if (view === 'home') show('home', true);
+    }
     if (el.id === 'bank-picker') { state.SelectedBankId = el.value; ui.end = 0; persist(); show('home', true); }
   });
   byId('xml-input').addEventListener('change', function () { importFiles(this.files); this.value = ''; });
@@ -838,8 +885,8 @@
     if (!ready || working || view !== 'quiz' || event.ctrlKey || event.altKey || event.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
     var key = String(event.key || String.fromCharCode(event.keyCode)).toUpperCase(), s = state.Active;
     if (!s) return;
-    if (key === 'ENTER' || event.keyCode === 13) { event.preventDefault(); if (s.FeedbackPending) handle('next'); else submit(); return; }
-    if (s.FeedbackPending || s.Completed) return;
+    if (key === 'ENTER' || event.keyCode === 13) { event.preventDefault(); if (C.isReviewing(s)) handle('next-review'); else if (s.FeedbackPending) handle('next'); else submit(); return; }
+    if (s.FeedbackPending || s.Completed || C.isReviewing(s)) return;
     var q = C.current(activeBank(), s), id = q.Options.filter(function (o) { return o.Id === key; })[0], digit = Number(key);
     if (id) { choose(id.Id); event.preventDefault(); }
     else if (/^[1-9]$/.test(key) && digit <= q.Options.length) { choose(q.Options[digit - 1].Id); event.preventDefault(); }
@@ -848,7 +895,15 @@
   window.addEventListener('offline', function () { if (ready) showNotice('网络已离线。答题、本地判分、错题、备份和已缓存页面仍可使用。', false); });
   document.addEventListener('visibilitychange', function () { if (document.hidden && draftDirty) flushDraftPersist(); });
   window.addEventListener('pagehide', function () { if (ready && state && draftDirty) flushDraftPersist(); });
-  window.addEventListener('hashchange', function () { if (ready && !working && location.hash === '#home') { if (view === 'quiz') flushDraftPersist(); show('home'); } });
+  window.addEventListener('hashchange', function () {
+    if (ready && !working && location.hash === '#home') {
+      if (view === 'quiz') {
+        flushDraftPersist();
+        if (state.Active && C.isReviewing(state.Active)) { C.goCurrent(state); persist(); }
+      }
+      show('home');
+    }
+  });
   window.addEventListener('beforeunload', function (event) { if (working || editorDirty()) { event.preventDefault(); event.returnValue = ''; } });
 
   function getDefault() {
@@ -860,7 +915,7 @@
   }
   function boot() {
     var initialWarning = '';
-    if (!C || !AI || !window.ChooserStorage || !window.Promise) { showNotice('当前浏览器过旧，请使用支持 IndexedDB 的 Chrome、Edge 或 Firefox。', true); return; }
+    if (!C || !AI || !CSV || !window.ChooserStorage || !window.Promise) { showNotice('页面脚本未加载完整，请刷新页面后重试。', true); return; }
     window.ChooserStorage.open().then(function (opened) { store = opened; return store.load(); }).then(function (saved) {
       if (saved) return saved;
       return getDefault().then(function (xml) { var fresh = C.createState(), bank = C.parseXml(xml, '2025新版大信_选择题.xml'); fresh.Banks.push(bank); fresh.SelectedBankId = bank.Id; return fresh; }, function (error) { initialWarning = errorText(error); return C.createState(); });

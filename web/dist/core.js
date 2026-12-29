@@ -361,7 +361,7 @@
     if (state.SelectedBankId === old.Id) state.SelectedBankId = state.Banks.length ? state.Banks[0].Id : '';
   }
   function createState() {
-    return { Banks: [], Wrongs: [], Active: null, History: [], AI: defaultAI(), SelectedBankId: '', Dark: false, Zoom: 1, ShowAnswers: false, ImmediateScoring: false };
+    return { Banks: [], Wrongs: [], Active: null, History: [], AI: defaultAI(), SelectedBankId: '', Dark: false, Zoom: 1, ShowAnswers: false, ImmediateScoring: false, AllowPreviousQuestion: true };
   }
   function randomIndex(length) {
     var crypto = root.crypto || root.msCrypto;
@@ -384,7 +384,7 @@
     if (!integer(count) || count < 1 || count > end - start + 1) fail('抽题数量必须在 1–' + (end - start + 1) + ' 之间。');
     var ids = bank.Questions.slice(start - 1, end).map(function (q) { return q.Id; });
     if (random) for (var i = ids.length - 1; i > 0; i--) { var j = randomIndex(i + 1), temp = ids[i]; ids[i] = ids[j]; ids[j] = temp; }
-    var session = { SessionId: uid('session'), BankId: bank.Id, Mode: mode || '顺序练习', QuestionIds: ids.slice(0, count), Attempts: [], Position: 0, Draft: [], Completed: false, FeedbackPending: false, StartedAt: new Date().toISOString(), CompletedAt: '' };
+    var session = { SessionId: uid('session'), BankId: bank.Id, Mode: mode || '顺序练习', QuestionIds: ids.slice(0, count), Attempts: [], Position: 0, ViewIndex: null, Draft: [], Completed: false, FeedbackPending: false, StartedAt: new Date().toISOString(), CompletedAt: '' };
     initDraft(session, bank);
     return session;
   }
@@ -396,6 +396,52 @@
     var question = byId(bank.Questions)[session.QuestionIds[position]];
     if (!question) fail('当前题目已不存在。');
     return question;
+  }
+  function isReviewing(session) {
+    return !!(session && !session.Completed && !session.FeedbackPending && integer(session.ViewIndex) && session.ViewIndex >= 0 && session.ViewIndex < session.Position);
+  }
+  function displayedIndex(session) {
+    if (!session) return -1;
+    if (session.FeedbackPending) return session.Position - 1;
+    if (isReviewing(session)) return session.ViewIndex;
+    return session.Position;
+  }
+  function displayed(bank, session) {
+    if (!bank || !session || bank.Id !== session.BankId) fail('答题进度与题库不匹配。');
+    if (session.Completed && !session.FeedbackPending) fail('当前答题进度已结束。');
+    var position = displayedIndex(session);
+    if (position < 0 || position >= session.QuestionIds.length) fail('当前答题进度已结束。');
+    var question = byId(bank.Questions)[session.QuestionIds[position]];
+    if (!question) fail('当前题目已不存在。');
+    return question;
+  }
+  function displayedAttempt(session) {
+    return isReviewing(session) ? (session.Attempts[session.ViewIndex] || null) : null;
+  }
+  function canGoPrevious(session) {
+    if (!session || session.Completed || session.FeedbackPending) return false;
+    return (isReviewing(session) ? session.ViewIndex : session.Position) > 0;
+  }
+  function goPrevious(state) {
+    var session = state && state.Active;
+    if (!state || !state.AllowPreviousQuestion || state.ImmediateScoring) fail('请先选择“可以返回上一题”，并关闭“立即评分”。');
+    if (!session || session.Completed) fail('当前答题进度已结束。');
+    if (session.FeedbackPending) fail('请先完成本题评分，再返回上一题。');
+    var position = isReviewing(session) ? session.ViewIndex : session.Position;
+    if (position <= 0) fail('已经是第一题。');
+    session.ViewIndex = position - 1;
+    return session.ViewIndex;
+  }
+  function goNextReview(state) {
+    var session = state && state.Active;
+    if (!isReviewing(session)) fail('当前没有正在回顾的题目。');
+    if (session.ViewIndex + 1 >= session.Position) session.ViewIndex = null;
+    else session.ViewIndex++;
+    return isReviewing(session) ? session.ViewIndex : null;
+  }
+  function goCurrent(state) {
+    if (state && state.Active) state.Active.ViewIndex = null;
+    return state && state.Active ? state.Active.Position : -1;
   }
   function fillDraftValues(question, draft) {
     var output = [], i;
@@ -453,6 +499,7 @@
   function submit(state, bank) {
     var session = state && state.Active;
     if (!session || session.Completed || session.FeedbackPending) fail('此题已提交，请点击下一题。');
+    if (isReviewing(session)) fail('正在查看已答题目，请先回到当前题。');
     if (session.Attempts.length !== session.Position) fail('答题进度异常，不能重复提交。');
     var question = current(bank, session), attempt;
     if (session.Attempts.some(function (entry) { return entry.QuestionId === question.Id; })) fail('此题已经提交过。');
@@ -473,7 +520,7 @@
     }
     session.Attempts.push(attempt);
     markWrongIfNeeded(state, bank.Id, question, attempt);
-    session.Position++; session.Draft = []; session.Completed = session.Position === session.QuestionIds.length; session.FeedbackPending = !!state.ImmediateScoring;
+    session.Position++; session.Draft = []; session.Completed = session.Position === session.QuestionIds.length; session.FeedbackPending = !!(state.ImmediateScoring && !state.AllowPreviousQuestion);
     if (session.Completed) session.CompletedAt = new Date().toISOString();
     initDraft(session, bank);
     return attempt;
@@ -517,7 +564,7 @@
     var active = state.Active;
     if (!active || !list(active.Attempts) || !active.Attempts.length) return null;
     var entry = clone(active);
-    entry.Completed = true; entry.FeedbackPending = false; entry.Draft = []; entry.ArchivedAt = new Date().toISOString();
+    entry.Completed = true; entry.FeedbackPending = false; entry.ViewIndex = null; entry.Draft = []; entry.ArchivedAt = new Date().toISOString();
     if (!entry.CompletedAt) entry.CompletedAt = entry.ArchivedAt;
     if (!list(state.History)) state.History = [];
     state.History = state.History.filter(function (item) { return item.SessionId !== entry.SessionId; });
@@ -705,6 +752,9 @@
     if (typeof session.CompletedAt !== 'string') session.CompletedAt = '';
     if (typeof session.ArchivedAt !== 'string') session.ArchivedAt = '';
     session.Completed = session.Completed === true; session.FeedbackPending = session.FeedbackPending === true;
+    if (session.ViewIndex === undefined || session.ViewIndex === null) session.ViewIndex = null;
+    else if (!integer(session.ViewIndex) || session.ViewIndex < 0 || session.ViewIndex > session.Position) fail('备份回顾位置无效。');
+    else if (session.Completed || session.FeedbackPending || session.ViewIndex === session.Position) session.ViewIndex = null;
     if (typeof session.Mode !== 'string' || !trim(session.Mode)) session.Mode = '顺序练习';
     if (!integer(session.Position) || session.Position < 0 || session.Position > session.QuestionIds.length || session.Attempts.length !== session.Position || (!session.Completed && session.Position === session.QuestionIds.length) || (session.FeedbackPending && session.Position < 1)) fail('备份答题位置无效。');
     var seenAttempts = dictionary();
@@ -734,6 +784,11 @@
     if (!list(state.History)) state.History = [];
     state.SelectedBankId = typeof state.SelectedBankId === 'string' ? state.SelectedBankId : '';
     state.Dark = state.Dark === true; state.ShowAnswers = state.ShowAnswers === true; state.ImmediateScoring = state.ImmediateScoring === true;
+    if (typeof state.AllowPreviousQuestion !== 'boolean') state.AllowPreviousQuestion = !state.ImmediateScoring;
+    else state.AllowPreviousQuestion = state.AllowPreviousQuestion === true;
+    // "Return to previous question" and immediate scoring are mutually exclusive.
+    // If an older/hand-edited backup has both true, previous-question mode wins.
+    if (state.AllowPreviousQuestion) state.ImmediateScoring = false;
     if (typeof state.Zoom !== 'number' || !isFinite(state.Zoom) || state.Zoom < 0.5 || state.Zoom > 3) state.Zoom = 1;
     var savedAI = state.AI && typeof state.AI === 'object' ? state.AI : {};
     state.AI = { Enabled: savedAI.Enabled === true, Model: AI_MODELS.indexOf(savedAI.Model) >= 0 ? savedAI.Model : AI_MODELS[0], Mode: savedAI.Mode === 'confirm' ? 'confirm' : 'auto' };
@@ -775,8 +830,9 @@
     if (session == null) { state.Active = null; return state; }
     validateSession(session, banks, questions, 'active');
     if (sessionIds[session.SessionId]) fail('备份当前进度与历史记录重复。');
+    if ((!state.AllowPreviousQuestion || state.ImmediateScoring) && session.ViewIndex !== null) session.ViewIndex = null;
     return state;
   }
 
-  root.ChooserCore = { createState: createState, parseXml: parseXml, createSession: createSession, current: current, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
+  root.ChooserCore = { createState: createState, parseXml: parseXml, createSession: createSession, current: current, displayed: displayed, displayedIndex: displayedIndex, displayedAttempt: displayedAttempt, isReviewing: isReviewing, canGoPrevious: canGoPrevious, goPrevious: goPrevious, goNextReview: goNextReview, goCurrent: goCurrent, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
 }(typeof window !== 'undefined' ? window : this));

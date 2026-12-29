@@ -95,6 +95,11 @@ button,a.button,summary{touch-action:manipulation}.card-title h1{min-width:0}.ac
 .ai-progress .progress{margin:9px 0 0}
 .ai-settings .storage-note{line-height:1.7}
 .ai-settings .storage-note a{overflow-wrap:anywhere}
+.settings-hint{font-size:.78rem;color:var(--muted);margin-top:4px}
+.field-help{font-size:.82rem;color:var(--muted);line-height:1.65;margin:7px 0 10px}
+.field-help a{display:inline-block;min-height:32px;line-height:1.8}
+.review-banner{display:flex;flex-direction:column;border:1px solid var(--primary);background:var(--tint);border-radius:9px;padding:10px 13px;margin-bottom:16px;font-size:.88rem;line-height:1.65}
+.review-banner strong{color:var(--primary);font-size:.95rem;margin-bottom:2px}
 .help-list{margin:12px 0 0;padding-left:24px}
 .help-list li{margin-bottom:8px;line-height:1.7}
 .guide-section .guide-list{line-height:1.75}

@@ -239,7 +239,7 @@
 
     test('答题进度/草稿/立即评分与填空题恢复', function () {
       var t = fresh(), state = t.state, bank = t.bank;
-      state.ImmediateScoring = true;
+      state.ImmediateScoring = true; state.AllowPreviousQuestion = false;
       var attempt = submitDraft(state, bank, ['X=1', 'Not Found', '它会自动分配 IP 地址。', 'UDP 67']);
       equal(state.Active.FeedbackPending, true, '立即评分停留'); equal(C.current(bank, state.Active).Id, bank.Questions[0].Id, '反馈仍显示当前题'); equal(state.Active.Draft.length, 0, '反馈时不保留草稿');
       var restored = C.validateState(clone(state)); equal(restored.Active.FeedbackPending, true, '恢复反馈状态'); equal(restored.Active.Attempts[0].Blanks[2].Status, 'pending', '恢复待批阅空');
@@ -248,6 +248,68 @@
       var completeDraft = ['传输控制协议'];
       var second = submitDraft(restored, restored.Banks[0], completeDraft);
       equal(second.Status, 'correct', '第二题语义精确命中'); equal(restored.Active.Completed, true, '完成答题');
+    });
+
+    test('上一题回顾：已答题目只读查看，下一题回到当前题，不改变进度、成绩或错题', function () {
+      var t = fresh(), state = t.state, bank = t.bank;
+      equal(C.canGoPrevious(state.Active), false, '第一题之前没有上一题');
+      reject(function () { C.goPrevious(state); }, '第一题不能继续往前');
+      var first = submitDraft(state, bank, ['X=1', 'Not Found', '动态主机配置协议', 'UDP 67']);
+      equal(first.Status, 'correct', '第一题提交');
+      equal(state.Active.Position, 1, '当前进度进入第二题');
+      equal(C.canGoPrevious(state.Active), true, '第二题可返回上一题');
+      equal(C.goPrevious(state), 0, '返回第一题');
+      equal(C.isReviewing(state.Active), true, '进入回顾状态');
+      equal(C.displayedIndex(state.Active), 0, '显示位置为第一题');
+      equal(C.displayed(bank, state.Active).Id, bank.Questions[0].Id, '显示上一题');
+      equal(C.current(bank, state.Active).Id, bank.Questions[1].Id, '实际当前题仍是第二题');
+      equal(C.displayedAttempt(state.Active).QuestionId, bank.Questions[0].Id, '显示上一题作答');
+      reject(function () { C.goPrevious(state); }, '回顾第一题时不能再往前');
+      reject(function () { C.submit(state, bank); }, '回顾时不能提交下一题答案');
+      reject(function () { C.goNextReview(state); C.goNextReview(state); }, '回到当前题后不能继续回顾前进');
+      C.goPrevious(state);
+      var saved = C.validateState(clone(state));
+      equal(saved.Active.ViewIndex, 0, '回顾位置可保存恢复');
+      equal(C.isReviewing(saved.Active), true, '恢复后仍在回顾');
+      C.goNextReview(saved);
+      equal(C.isReviewing(saved.Active), false, '下一题退出回顾');
+      equal(C.displayedIndex(saved.Active), 1, '回到当前待答题');
+      equal(saved.Active.Position, 1, '提交进度未变'); equal(saved.Active.Attempts.length, 1, '作答记录未变');
+      equal(C.score(saved.Active), 4, '成绩未变'); equal(saved.Wrongs.length, 0, '错题未变');
+      C.goPrevious(saved); C.goCurrent(saved);
+      equal(C.isReviewing(saved.Active), false, '回到当前题'); equal(saved.Active.ViewIndex, null, '清除回顾位置');
+      C.goPrevious(saved); C.archiveActive(saved);
+      equal(saved.Active, null, '归档清空当前进度'); equal(saved.History[0].ViewIndex, null, '归档清除回顾位置');
+      // A review position must point at a submitted question and never at the next unanswered one.
+      var badSource = fresh(); submitDraft(badSource.state, badSource.bank, ['X=1', 'Not Found', '动态主机配置协议', 'UDP 67']);
+      var bad = clone(badSource.state); bad.Active.ViewIndex = 2; reject(function () { C.validateState(bad); }, '越界回顾位置被拒绝');
+      var bad2 = clone(badSource.state); bad2.Active.ViewIndex = -1; reject(function () { C.validateState(bad2); }, '负数回顾位置被拒绝');
+    });
+
+    test('上一题与立即评分互斥，旧数据默认值和设置校验符合预期', function () {
+      var freshState = C.createState();
+      equal(freshState.AllowPreviousQuestion, true, '新状态默认允许上一题'); equal(freshState.ImmediateScoring, false, '新状态默认不立即评分');
+      var t = fresh(), state = t.state;
+      submitDraft(state, t.bank, ['X=1', 'Not Found', '动态主机配置协议', 'UDP 67']);
+      var both = clone(state); both.AllowPreviousQuestion = true; both.ImmediateScoring = true;
+      var valid = C.validateState(both);
+      equal(valid.AllowPreviousQuestion, true, '互斥校验保留上一题'); equal(valid.ImmediateScoring, false, '互斥校验关闭立即评分');
+      valid.Active.ViewIndex = 0; C.validateState(valid);
+      var noPrevious = clone(state); delete noPrevious.AllowPreviousQuestion; noPrevious.ImmediateScoring = true;
+      var migrated = C.validateState(noPrevious);
+      equal(migrated.AllowPreviousQuestion, false, '旧版立即评分数据默认关闭上一题'); equal(migrated.ImmediateScoring, true, '旧版立即评分保留');
+      noPrevious = clone(state); delete noPrevious.AllowPreviousQuestion; noPrevious.ImmediateScoring = false;
+      migrated = C.validateState(noPrevious);
+      equal(migrated.AllowPreviousQuestion, true, '旧版普通数据默认开启上一题'); equal(migrated.ImmediateScoring, false, '旧版普通数据保持普通模式');
+      var forced = fresh(); forced.state.AllowPreviousQuestion = false; forced.state.ImmediateScoring = true;
+      reject(function () { C.goPrevious(forced.state); }, '关闭上一题/开启立即评分时不能返回上一题');
+      var previewState = clone(fresh().state); previewState.Active.ViewIndex = 0; previewState.AllowPreviousQuestion = false; previewState.ImmediateScoring = true;
+      reject(function () { C.goPrevious(previewState); }, '立即评分下不能返回上一题');
+      // Real immediate scoring requires previous-question mode to be off.
+      var quick = fresh(); quick.state.ImmediateScoring = true; quick.state.AllowPreviousQuestion = true;
+      var submitted = submitDraft(quick.state, quick.bank, ['X=1', 'Not Found', '动态主机配置协议', 'UDP 67']);
+      equal(submitted.Status, 'correct', '提交');
+      equal(quick.state.Active.FeedbackPending, false, '上一题模式开启时不会进入立即评分反馈');
     });
 
     test('历史归档、历史中的待批阅写回、题库编辑/删除的关联处理', function () {

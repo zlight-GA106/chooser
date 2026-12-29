@@ -9,7 +9,7 @@
     function clone(state) { return JSON.parse(JSON.stringify(state)); }
     function fresh() {
       var state = C.createState(), bank = C.createBank(state, '原始题库', source);
-      state.ImmediateScoring = true; state.Active = C.createSession(bank, 1, 2, 2, false, '测试');
+      state.ImmediateScoring = true; state.AllowPreviousQuestion = false; state.Active = C.createSession(bank, 1, 2, 2, false, '测试');
       state.Active.Draft = ['A']; C.submit(state, bank); C.advance(state);
       state.Active.Draft = ['B']; C.submit(state, bank);
       return state;

@@ -1,6 +1,6 @@
-# EasyChooser Web v1.5.0 题库 XML 规范
+# EasyChooser Web v1.5.1 题库 XML 规范
 
-本规范适用于 EasyChooser Web v1.5.0 的导入、新建、编辑、校验和导出。旧版 `multiple_choice` 题库完全兼容；新增 `fill_blank` 填空题。完整可导入示例见 [fill-blank-example.xml](../web/dist/fill-blank-example.xml)，旧版选择题示例见 [example.xml](../web/dist/example.xml)。桌面版 v1.6.2 仍只支持旧版选择题格式，请勿把含 `fill_blank` 的文件交给桌面版导入。
+本规范适用于 EasyChooser Web v1.5.1 的导入、新建、编辑、校验和导出。旧版 `multiple_choice` 题库完全兼容；新增 `fill_blank` 填空题。完整可导入示例见 [fill-blank-example.xml](../web/dist/fill-blank-example.xml)，旧版选择题示例见 [example.xml](../web/dist/example.xml)。桌面版 v1.6.2 仍只支持旧版选择题格式，请勿把含 `fill_blank` 的文件交给桌面版导入。
 
 ## 1. 通用规则
 
@@ -152,4 +152,4 @@
 }
 ```
 
-Go 服务端使用 JSON Output、`thinking: {"type":"disabled"}` 和严格 JSON 解码，逐项检查 ID 是否与请求一致、数量是否一致、状态合法、得分范围与 `maxScore` 一致性。详细安全约束和限制见 [Web 使用说明](使用说明-Web-v1.5.0.md) 与 `web/README-server.md`。
+Go 服务端使用 JSON Output、`thinking: {"type":"disabled"}` 和严格 JSON 解码，逐项检查 ID 是否与请求一致、数量是否一致、状态合法、得分范围与 `maxScore` 一致性。详细安全约束和限制见 [Web 使用说明](使用说明-Web-v1.5.1.md) 与 `web/README-server.md`。

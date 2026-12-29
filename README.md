@@ -2,15 +2,16 @@
 
 轻量化、离线优先、无需注册账号的智能题库练习工具：Windows 单文件桌面版，以及 Go 标准库服务端内嵌网页的 PWA Web 版。题库、答案、错题、历史与设置保存在当前浏览器；没有数据库、账号系统或外部 CDN。
 
-本次交付为 **EasyChooser Web v1.5.0**：在原有单选、多选、判断题基础上增加填空题、多空独立判分、旧版数据迁移、DeepSeek BYOK AI 语义阅卷、待批阅队列与完整 PWA 离线支持。**Windows WPF 桌面版保持 v1.6.2 原样，不支持本次新增的填空和 AI 功能。**
+本次交付为 **EasyChooser Web v1.5.1**：在原有单选、多选、判断题基础上增加填空题、多空独立判分、旧版数据迁移、DeepSeek BYOK AI 语义阅卷、待批阅队列与完整 PWA 离线支持；本版新增上一题回顾（与立即评分互斥）、CSV 题库导入和面向新手的 AI 设置说明。**Windows WPF 桌面版保持 v1.6.2 原样，不支持本次新增的填空和 AI 功能。**
 
-- Web v1.5.0 源码标签：`web-v1.5.0`（桌面版已有历史标签 `v1.5.0`，两者不可混用）
-- [Web 使用说明与 XML 规范](web/dist/help.html) · [填空题 XML 规范](docs/XML题库规范-v1.5.0.md) · [填空题示例](web/dist/fill-blank-example.xml) · [AI 出题提示词](web/dist/ai-prompt.txt)
-- [桌面版 v1.6.2 说明](使用说明.md) · [更新日志与升级说明](CHANGELOG.md) · [测试报告与已知限制](docs/测试与验收-v1.5.0.md)
+- Web v1.5.1 源码标签：`web-v1.5.1`（桌面版已有历史标签 `v1.5.0`，两者不可混用）
+- [Web 使用说明与 XML 规范](web/dist/help.html) · [填空题 XML 规范](docs/XML题库规范-v1.5.1.md) · [填空题示例](web/dist/fill-blank-example.xml) · [AI 出题提示词](web/dist/ai-prompt.txt)
+- [桌面版 v1.6.2 说明](使用说明.md) · [更新日志与升级说明](CHANGELOG.md) · [测试报告与已知限制](docs/测试与验收-v1.5.1.md)
 
 ## 功能
 
 - 单选、多选、T/F 判断、填空及混合题型；顺序练习、范围练习、随机考试、错题重练。
+- 可以返回上一题查看已答内容；“可以返回上一题”和“立即评分”只能选一个，勾选一个会自动取消另一个。
 - 填空支持单空/多空、多标准答案、预设同义答案、判分要求和 `exact`、`normalized`、`semantic` 三种模式。
 - 每空独立记录答案、状态和得分，整题显示总分；支持正确、部分正确、错误、待批阅、待复核。
 - 旧版 XML、旧题库 ID、旧题目 ID、错题次数和答题进度保持兼容；新增字段自动迁移。
@@ -19,7 +20,7 @@
 - AI 阅卷使用用户自己的 DeepSeek API Key：启用/禁用、模型选择、连通性测试、自动采纳或人工确认模式、清除 Key。
 - 批量 AI 阅卷、失败重试、待批阅/待复核列表和人工采纳/判对/判错；Key 只驻留当前页面内存。
 - Service Worker、PWA Manifest、离线本地判分、离线错题/历史/题库管理和备份恢复。
-- 题库导入、编辑、校验、重命名、导出、删除；全部数据备份/恢复。
+- CSV（Excel/记事本，7 列、引号与换行转义）与 XML 题库导入；题目编辑/校验/重命名/导出/删除；全部数据备份/恢复。
 - 可选页脚备案号：Go `-icp` / `CHOOSER_ICP`，纯静态部署编辑 `site-config.js`；不填写时隐藏，不包含任何编造号码。
 - 原生 HTML、CSS、ES5 JavaScript；移动端 320/360px、平板和桌面响应式布局。
 
@@ -33,24 +34,24 @@ AI 仅在以下条件同时满足时发送数据：用户启用 AI、当前页�
 
 ## 发布附件
 
-正式 Web v1.5.0 发布前，请用仓库构建脚本重新生成并校验；本交付目录已生成以下同名文件：
+正式 Web v1.5.1 发布前，请用仓库构建脚本重新生成并校验；本交付目录已生成以下同名文件：
 
 | 文件 | 用途 |
 | --- | --- |
-| `easychooser-web-v1.5.0-linux-amd64` | Linux x86-64 单文件 Go 服务端，内嵌完整前端 |
-| `easychooser-web-v1.5.0-windows-amd64.exe` | Windows x86-64 网页服务端 |
-| `easychooser-server-v1.5.0.zip` | 上述两个服务端、服务端说明、Go 许可证合集 |
-| `easychooser-web-v1.5.0.zip` | 纯静态 PWA 文件，适合已有 Nginx/Apache/静态托管 |
-| `SHA256-WEB-v1.5.0.txt` | 本次 Web 发布附件 SHA-256 校验值 |
+| `easychooser-web-v1.5.1-linux-amd64` | Linux x86-64 单文件 Go 服务端，内嵌完整前端 |
+| `easychooser-web-v1.5.1-windows-amd64.exe` | Windows x86-64 网页服务端 |
+| `easychooser-server-v1.5.1.zip` | 上述两个服务端、服务端说明、Go 许可证合集 |
+| `easychooser-web-v1.5.1.zip` | 纯静态 PWA 文件，适合已有 Nginx/Apache/静态托管 |
+| `SHA256-WEB-v1.5.1.txt` | 本次 Web 发布附件 SHA-256 校验值 |
 | `SHA256.txt` | 历史 v1.4/桌面发布校验值，保持原样不覆盖 |
 | `chooser-desktop-v1.6.2.exe` | Windows 桌面离线版，沿用已有发布，不在本次修改 |
 
 Linux 先执行 `uname -m`，输出 `x86_64` 可使用 Linux amd64 文件；ARM/aarch64 需从源码另行编译。校验示例：
 
 ```bash
-sha256sum -c SHA256-WEB-v1.5.0.txt
+sha256sum -c SHA256-WEB-v1.5.1.txt
 # 或 PowerShell：
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\easychooser-web-v1.5.0-linux-amd64'
+Get-FileHash -Algorithm SHA256 -LiteralPath '.\easychooser-web-v1.5.1-linux-amd64'
 ```
 
 **桌面版发布文件不在本次构建范围内。** 构建 Web 版不会覆盖桌面 EXE，也不会部署到任何生产服务器。
@@ -58,18 +59,18 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\easychooser-web-v1.5.0-linux-amd6
 ## 一、快速使用 Web 版
 
 1. 本地临时使用：运行 Linux 或 Windows 网页服务端，默认监听 `0.0.0.0:8088`，浏览器访问 `http://服务器实际IP:8088/`。正式域名推荐使用 Go 监听 `127.0.0.1:8088`，由 Nginx 提供 HTTPS。
-2. 首次打开带回内置的 196 道旧版选择题；可点击“导入 XML 题库”导入自己的文件，或在“管理题库”新建/编辑。
-3. 首页题目下方可开启“显示答案”和“立即评分”。开启“立即评分”后每次提交先显示评分，再点击下一题。
+2. 首次打开带回内置的 196 道旧版选择题；可点击“导入题库（CSV / XML）”导入自己的文件，或在“管理题库”新建/编辑。CSV 可用 Excel 或记事本编写，示例见 [example.csv](web/dist/example.csv)。
+3. 首页题目下方可勾选“可以返回上一题”“立即评分”“显示答案”。前两项互斥：开启“可以返回上一题”后，每道题会显示“← 上一题”按钮；已作答的题只能回看、不能改答案，点“回到当前题”继续。开启“立即评分”后每次提交先显示评分，再点击下一题，此时不显示上一题按钮。
 4. 填空题在题干内显示输入框；多空题须填写全部空后提交。提交后逐空显示你的作答、标准答案、同义答案、判分要求、得分和依据。
 5. 未配置 AI 或离线时，未匹配的 semantic 空进入“待批阅”，不计错题、不扣分。稍后在“待批阅与复核”中主动批量 AI 阅卷、重试失败项或人工复核。
-6. “AI 阅卷设置”中启用、输入自己的 DeepSeek API Key、选择模型与批阅模式、测试连通性。首次启用会明确提示题干及答案将发送至 DeepSeek。Key 只保存在当前页面内存，刷新或关闭页面后清除。
+6. “AI 阅卷设置”中可开启、粘贴自己的 DeepSeek API Key、选择模型、选择“直接算成绩”或“先给我看，确认后再算”、测试能不能连上、清除 Key。首次开启会明确提示题目、答案和你的填写将发送至 DeepSeek。Key 只记在当前页面，刷新或关闭页面后需要重新填写。
 7. “历史成绩”查看当前/上次和归档记录；“错题本”查看累计错误及最近逐空作答；“管理题库”备份和恢复全部非密钥数据。
 
-完整操作、XML 写法和 AI 安全说明见 [使用说明与题库 XML 规范](web/dist/help.html) 或 [Web 使用说明](docs/使用说明-Web-v1.5.0.md)。
+完整操作、XML 写法和 AI 安全说明见 [使用说明与题库 XML 规范](web/dist/help.html) 或 [Web 使用说明](docs/使用说明-Web-v1.5.1.md)。
 
 ### 旧数据与升级
 
-- 原有 IndexedDB 数据库名 `chooser-classroom-web-v1` 与存储结构不变；v1.5 在状态对象内增量增加 `History`、`AI` 配置和题目/作答的新字段，加载时自动迁移。
+- 原有 IndexedDB 数据库名 `chooser-classroom-web-v1` 与存储结构不变；v1.5.1 在状态对象内增量增加 `History`、`AI`、上一题回顾位置和题目/作答的新字段，加载时自动迁移。
 - 旧题库 ID、旧题目 ID、错题次数、当前答题进度和错题选项保持不变。Service Worker 缓存版本更新时只删除旧静态缓存，不清空 IndexedDB。
 - 升级前建议在旧页面导出 JSON 备份，再升级；恢复会替换目标浏览器中的当前数据。API Key 不在备份中，也不能通过恢复导入。
 - 不要把本 Web 版和桌面版 v1.6.2 的发布文件混用；桌面版仍是纯选择/判断题。
@@ -92,12 +93,12 @@ Get-FileHash -Algorithm SHA256 -LiteralPath '.\easychooser-web-v1.5.0-linux-amd6
 
 ```bash
 sudo install -d -m 755 /opt/easychooser
-sudo install -m 755 ./easychooser-web-v1.5.0-linux-amd64 /opt/easychooser/easychooser-web
+sudo install -m 755 ./easychooser-web-v1.5.1-linux-amd64 /opt/easychooser/easychooser-web
 id -u easychooser >/dev/null 2>&1 || sudo useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin easychooser
 /opt/easychooser/easychooser-web -version
 ```
 
-应显示 EasyChooser server `1.5.0`。先用临时端口检查：
+应显示 EasyChooser server `1.5.1`。先用临时端口检查：
 
 ```bash
 /opt/easychooser/easychooser-web -addr 127.0.0.1:8088
@@ -152,7 +153,7 @@ curl -f https://easychooser.zlight106.cn/api/version
 也可让 Go 直接提供 HTTPS（需受信任证书）：
 
 ```bash
-./easychooser-web-v1.5.0-linux-amd64 -addr :8443 -cert /path/fullchain.pem -key /path/privkey.pem
+./easychooser-web-v1.5.1-linux-amd64 -addr :8443 -cert /path/fullchain.pem -key /path/privkey.pem
 ```
 
 ### 4. 子目录 `/chooser/`
@@ -179,7 +180,7 @@ Nginx 改用配置文件中带注释的 `location = /chooser` 与 `location /cho
 
 ## 四、Windows 网页服务端
 
-1. 下载 `easychooser-web-v1.5.0-windows-amd64.exe`，可重命名为 `easychooser-web.exe`。它只是网页服务端，与桌面离线版 EXE 不同。
+1. 下载 `easychooser-web-v1.5.1-windows-amd64.exe`，可重命名为 `easychooser-web.exe`。它只是网页服务端，与桌面离线版 EXE 不同。
 2. PowerShell 运行：
 
    ```powershell
@@ -192,7 +193,7 @@ Nginx 改用配置文件中带注释的 `location = /chooser` 与 `location /cho
 
 ## 五、纯静态部署
 
-使用 `easychooser-web-v1.5.0.zip` 全部文件（解压后目录直接包含 `index.html`、`help.html`、`app.js`、`sw.js`、`fill-blank-example.xml` 等），上传到 Nginx/Apache/静态托管的根目录或子目录。`index.html`、`help.html`、`sw.js`、`site-config.js` 不长期缓存，资源带版本号。纯静态模式支持所有本地功能和 PWA 离线，**不提供 Go 的 AI 接口**；需要 AI 阅卷请用 Go 服务端。详细 Nginx 静态示例见 [网页版部署说明](网页版部署说明.md)。
+使用 `easychooser-web-v1.5.1.zip` 全部文件（解压后目录直接包含 `index.html`、`help.html`、`app.js`、`sw.js`、`fill-blank-example.xml` 等），上传到 Nginx/Apache/静态托管的根目录或子目录。`index.html`、`help.html`、`sw.js`、`site-config.js` 不长期缓存，资源带版本号。纯静态模式支持所有本地功能和 PWA 离线，**不提供 Go 的 AI 接口**；需要 AI 阅卷请用 Go 服务端。详细 Nginx 静态示例见 [网页版部署说明](网页版部署说明.md)。
 
 如需备案号页脚，编辑上传后的 `site-config.js`：
 
@@ -204,7 +205,7 @@ window.CHOOSER_SITE_ICP = '请填写真实备案号';
 
 ## 六、测试与验收
 
-不使用真实 DeepSeek Key 或额度，AI 全部由模拟上游/模拟浏览器请求测试。实际执行结果和限制见 [测试与验收报告](docs/测试与验收-v1.5.0.md)。
+不使用真实 DeepSeek Key 或额度，AI 全部由模拟上游/模拟浏览器请求测试。实际执行结果和限制见 [测试与验收报告](docs/测试与验收-v1.5.1.md)。
 
 ```bash
 # Go 服务端（含模拟 DeepSeek、限流、并发、TLS、子目录与静态/ICP 测试）
@@ -217,6 +218,7 @@ node web/tests/core-node-tests.js
 node web/tests/storage-tests.js
 npm install --prefix web/tests
 node web/tests/fill-node-tests.js
+node web/tests/csv-node-tests.js
 node web/tests/management-node-tests.js
 
 # 浏览器、离线 PWA、IndexedDB 迁移、桌面/320/360 UI 回归
@@ -228,8 +230,8 @@ BROWSER_PATH=/path/to/chrome-or-edge node web/tests/ui-v15-tests.cjs
 验收结果摘要（详见测试报告）：
 
 - Go 1.24.6 下 `go test ./...` 通过；覆盖静态资源与旧/新 XML 示例提供、AI 请求校验、模拟 DeepSeek、401/402/429/5xx、超时、断网、非法 JSON、提示词隔离、Key 不泄漏、限流、并发、同源、子目录接口、真实 HTTPS 服务启动。
-- Node 核心 7 组、存储 8 组、填空/迁移/AI 写回 17 组、管理 8 组通过。
-- 浏览器套件 6 组全部通过：桌面与 320/360 布局、离线待批阅/AI 重试/隐私/备份、部分正确/错题/历史、旧 IndexedDB 迁移、子目录/旧缓存清理/离线整页、核心浏览器页与无外部 CDN。
+- Node 核心 7 组、存储 8 组、填空/迁移/AI 写回/上一题与互斥 19 组、CSV 1 组、管理 8 组通过。
+- 浏览器套件 8 组全部通过：桌面与 320/360 布局、离线待批阅/AI 重试/隐私/备份、部分正确/错题/历史、旧 IndexedDB 迁移、子目录/旧缓存清理/离线整页、CSV 导入、上一题/立即评分互斥与只读回顾、核心浏览器页与无外部 CDN。
 - 已保存 320/360 截图用于回归；未使用真实 DeepSeek 额度。PWA “安装”按钮由浏览器控制，自动化验证的是 Manifest、Service Worker、离线页面和缓存隔离，不等同于在每台实体设备上点击安装。
 
 ## 七、已知限制
@@ -248,8 +250,8 @@ BROWSER_PATH=/path/to/chrome-or-edge node web/tests/ui-v15-tests.cjs
 ```bash
 cd web
 go test ./...
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.0-linux-amd64 .
-CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.0-windows-amd64.exe .
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.1-linux-amd64 .
+CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldflags '-s -w' -o ../easychooser-web-v1.5.1-windows-amd64.exe .
 ```
 
 或使用仓库 PowerShell 脚本（先测试，再构建到 `release/` 并附带合集/静态 ZIP 与 SHA-256）：
@@ -261,7 +263,7 @@ CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -buildvcs=false -trimpath -ldfl
 
 `web/build-go.ps1` 可接受 `-Go 'Go可执行文件完整路径'` 与 `-OutputDirectory`。构建脚本不接触桌面发布文件，不自动部署。
 
-发布校验值使用 `SHA256-WEB-v1.5.0.txt`；历史 `SHA256.txt` 保留原有内容。更新日志、升级注意事项及限制见 [CHANGELOG.md](CHANGELOG.md)。
+发布校验值使用 `SHA256-WEB-v1.5.1.txt`；历史 `SHA256.txt` 保留原有内容。更新日志、升级注意事项及限制见 [CHANGELOG.md](CHANGELOG.md)。
 
 | 路径 | 内容 |
 | --- | --- |
