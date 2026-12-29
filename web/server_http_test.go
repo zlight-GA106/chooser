@@ -50,7 +50,7 @@ func TestEmbeddedFilesAndMIMETypes(t *testing.T) {
 		{"/fill-blank-example.xml", "application/xml", "fill_blank"},
 		{"/ai-prompt.txt", "text/plain", "reference_answer"},
 		{"/default.xml", "application/xml", "<quiz>"},
-		{"/manifest.webmanifest", "application/manifest+json", "EasyChooser"},
+		{"/manifest.webmanifest", "application/manifest+json", `"short_name": "选择器"`},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			res := requestTo(h, http.MethodGet, test.name, nil)
