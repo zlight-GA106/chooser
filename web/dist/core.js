@@ -598,6 +598,13 @@
     for (var i = 0; i < state.Wrongs.length; i++) if (state.Wrongs[i].BankId === bankId && state.Wrongs[i].QuestionId === questionId) return state.Wrongs[i];
     return null;
   }
+  function removeWrong(state, bankId, questionId) {
+    var wrong = wrongOf(state, bankId, questionId);
+    if (!wrong) return false;
+    // Leave WrongRecorded on past attempts intact. A new attempt starts a new count.
+    state.Wrongs.splice(state.Wrongs.indexOf(wrong), 1);
+    return true;
+  }
   function markWrongIfNeeded(state, bankId, question, attempt) {
     if (attempt.WrongRecorded) return;
     if (!isFinalStatus(attempt.Status)) return;
@@ -1057,5 +1064,5 @@
     return state;
   }
 
-  root.ChooserCore = { normalizeFillAnswer: normalizeFillAnswer, createState: createState, parseXml: parseXml, createSession: createSession, current: current, displayed: displayed, jump: jump, toggleMark: toggleMark, moveNext: moveNext, shuffleOptions: shuffleOptions, displayOptions: displayOptions, finish: finish, displayedIndex: displayedIndex, displayedAttempt: displayedAttempt, isReviewing: isReviewing, canGoPrevious: canGoPrevious, goPrevious: goPrevious, goNextReview: goNextReview, goCurrent: goCurrent, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
+  root.ChooserCore = { normalizeFillAnswer: normalizeFillAnswer, createState: createState, parseXml: parseXml, createSession: createSession, current: current, displayed: displayed, jump: jump, toggleMark: toggleMark, moveNext: moveNext, shuffleOptions: shuffleOptions, displayOptions: displayOptions, finish: finish, displayedIndex: displayedIndex, displayedAttempt: displayedAttempt, isReviewing: isReviewing, canGoPrevious: canGoPrevious, goPrevious: goPrevious, goNextReview: goNextReview, goCurrent: goCurrent, submit: submit, advance: advance, score: score, maxScore: maxScore, sessionStats: sessionStats, pendingItems: pendingItems, applyAIGrades: applyAIGrades, resolvePending: resolvePending, archiveActive: archiveActive, validateState: validateState, hash: hash, normalizeAnswer: normalizeAnswer, currentXml: currentXml, previewBank: previewBank, createBank: createBank, renameBank: renameBank, replaceBank: replaceBank, deleteBank: deleteBank, removeWrong: removeWrong, requiresProgressReset: requiresProgressReset, AI_MODELS: AI_MODELS.slice() };
 }(typeof window !== 'undefined' ? window : this));

@@ -3,7 +3,7 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$version = '1.6.2'
+$version = '1.6.3'
 $releaseDirectory = Join-Path $root 'release'
 & (Join-Path $PSScriptRoot 'build-go.ps1') -Go $Go -OutputDirectory $releaseDirectory
 if ($LASTEXITCODE -ne 0) { throw 'Go build failed; release archives were not created.' }

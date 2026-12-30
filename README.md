@@ -1,18 +1,24 @@
 # EasyChooser（原“选择器”）by zlight106
 
-**[网页版 v1.6.2 下载](https://github.com/zlight-GA106/chooser/releases/tag/web-v1.6.2)** · [Windows 桌面版](https://github.com/zlight-GA106/chooser/releases/tag/v1.6.2) · [使用与题库编写指南](web/dist/help.html) · [服务端部署说明](web/README-server.md)
+**[网页版 v1.6.3 下载](https://github.com/zlight-GA106/chooser/releases/tag/web-v1.6.3)** · [Windows 桌面版](https://github.com/zlight-GA106/chooser/releases/tag/v1.6.2) · [使用与题库编写指南](web/dist/help.html) · [服务端部署说明](web/README-server.md)
 
 选择器支持课堂练习、随机考试和错题重练。网页版把网页、示例和默认题库打包到一个 Go 可执行文件中。学生用手机、平板或电脑的浏览器访问，题库和进度保存在各自设备上。
+
+## Web v1.6.3 更新
+
+- 同一轮答题中，切换题号、标记、提交、查看即时反馈和 AI 阅卷更新时保留滚动位置。遇到较短的题目，页面最多滚到新内容的底部。
+- 在错题本点击「移除错题」并确认，可清除当前题库里这一题的错误次数。成绩、历史作答和原题保留。以后再答错时从 1 次开始累计。
+- 升级已安装的 PWA 时，联网打开一次，关闭该站点所有旧标签页和应用窗口，再重新打开。无需清理站点数据。
 
 ## 选择下载文件
 
 | 使用场景 | 文件 |
 | --- | --- |
-| Linux x86-64 服务器 | [easychooser-web-v1.6.2-linux-amd64](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2/easychooser-web-v1.6.2-linux-amd64) |
-| Windows x86-64 服务器 | [easychooser-web-v1.6.2-windows-amd64.exe](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2/easychooser-web-v1.6.2-windows-amd64.exe) |
-| 两个平台的服务端、说明和 Go 许可证 | [easychooser-server-v1.6.2.zip](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2/easychooser-server-v1.6.2.zip) |
-| 已有静态网站，直接部署网页文件 | [easychooser-web-v1.6.2.zip](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2/easychooser-web-v1.6.2.zip) |
-| 校验以上四个文件 | [SHA256-WEB-v1.6.2.txt](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2/SHA256-WEB-v1.6.2.txt) |
+| Linux x86-64 服务器 | [easychooser-web-v1.6.3-linux-amd64](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3/easychooser-web-v1.6.3-linux-amd64) |
+| Windows x86-64 服务器 | [easychooser-web-v1.6.3-windows-amd64.exe](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3/easychooser-web-v1.6.3-windows-amd64.exe) |
+| 两个平台的服务端、说明和 Go 许可证 | [easychooser-server-v1.6.3.zip](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3/easychooser-server-v1.6.3.zip) |
+| 已有静态网站，直接部署网页文件 | [easychooser-web-v1.6.3.zip](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3/easychooser-web-v1.6.3.zip) |
+| 校验以上四个文件 | [SHA256-WEB-v1.6.3.txt](https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3/SHA256-WEB-v1.6.3.txt) |
 
 Windows 网页服务端启动后需用浏览器访问。如需独立运行的 Windows 桌面 App，请查看[桌面版使用说明](使用说明.md)。
 
@@ -57,12 +63,12 @@ Windows 网页服务端启动后需用浏览器访问。如需独立运行的 Wi
 在 Linux x86-64 上运行以下命令。下载目录中同时放置校验文件即可核验下载的程序。
 
 ```bash
-release=https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.2
-curl -fLO "$release/easychooser-web-v1.6.2-linux-amd64"
-curl -fLO "$release/SHA256-WEB-v1.6.2.txt"
-grep '  easychooser-web-v1.6.2-linux-amd64$' SHA256-WEB-v1.6.2.txt | sha256sum -c -
-chmod +x easychooser-web-v1.6.2-linux-amd64
-./easychooser-web-v1.6.2-linux-amd64 -addr 127.0.0.1:8088 -base-path /quiz/
+release=https://github.com/zlight-GA106/chooser/releases/download/web-v1.6.3
+curl -fLO "$release/easychooser-web-v1.6.3-linux-amd64"
+curl -fLO "$release/SHA256-WEB-v1.6.3.txt"
+grep '  easychooser-web-v1.6.3-linux-amd64$' SHA256-WEB-v1.6.3.txt | sha256sum -c -
+chmod +x easychooser-web-v1.6.3-linux-amd64
+./easychooser-web-v1.6.3-linux-amd64 -addr 127.0.0.1:8088 -base-path /quiz/
 ```
 
 在另一终端运行 `curl -fsS http://127.0.0.1:8088/quiz/healthz`。本机预览地址为 [http://127.0.0.1:8088/quiz/](http://127.0.0.1:8088/quiz/)。供手机访问时，在 Nginx HTTPS 站点中配置以下反向代理。保留 `proxy_pass` 中的原始路径，网页与 Go 服务都使用 `/quiz/` 前缀。
@@ -88,15 +94,15 @@ sudo systemctl enable --now easychooser
 sudo systemctl status easychooser --no-pager
 ```
 
-服务默认执行 `/opt/easychooser/easychooser-web-v1.6.2-linux-amd64 -addr 127.0.0.1:8088`。子目录部署时在 `ExecStart` 追加 `-base-path /quiz/`。需要页脚备案号时设置 `-icp '<真实备案号>'` 或 `Environment=CHOOSER_ICP=<真实备案号>`；留空则不显示页脚，示例不提供任何虚构备案号。修改单元后执行 `daemon-reload` 和 `restart`。
+服务默认执行 `/opt/easychooser/easychooser-web-v1.6.3-linux-amd64 -addr 127.0.0.1:8088`。子目录部署时在 `ExecStart` 追加 `-base-path /quiz/`。需要页脚备案号时设置 `-icp '<真实备案号>'` 或 `Environment=CHOOSER_ICP=<真实备案号>`；留空则不显示页脚，示例不提供任何虚构备案号。修改单元后执行 `daemon-reload` 和 `restart`。
 
 ## Windows 部署
 
 在下载目录用 PowerShell 执行：
 
 ```powershell
-Get-FileHash .\easychooser-web-v1.6.2-windows-amd64.exe -Algorithm SHA256
-.\easychooser-web-v1.6.2-windows-amd64.exe -addr 127.0.0.1:8088
+Get-FileHash .\easychooser-web-v1.6.3-windows-amd64.exe -Algorithm SHA256
+.\easychooser-web-v1.6.3-windows-amd64.exe -addr 127.0.0.1:8088
 ```
 
 在本机访问 [http://127.0.0.1:8088/](http://127.0.0.1:8088/)。局域网授课可将监听地址改为 `0.0.0.0:8088`，学生访问教师机局域网 IP 和对应端口。远程设备需要 HTTPS 才能启用离线缓存。

@@ -1,7 +1,7 @@
 /* Static app shell stays on device; user banks and answers never leave IndexedDB.
  * AI endpoints are POST-only and deliberately excluded from every cache path. */
-var VERSION = 'chooser-shell-1.6.2-open';
-var FILES = ['./index.html', './help.html', './example.xml?v=1.6.2', './example.csv?v=1.6.2', './fill-blank-example.xml?v=1.6.2', './ai-prompt.txt?v=1.6.2', './default.xml?v=1.6.2', './guide.json?v=1.6.2', './style.css?v=1.6.2-open', './ai-style.css?v=1.6.2-open', './core.js?v=1.6.2', './csv.js?v=1.6.2', './storage.js?v=1.6.2', './ai.js?v=1.6.2', './site.js?v=1.6.2', './app.js?v=1.6.2-open', './icon.svg?v=1.6.2', './icon.ico?v=1.6.2', './manifest.webmanifest?v=1.6.2', './icon-192.png?v=1.6.2', './icon-512.png?v=1.6.2'];
+var VERSION = 'chooser-shell-1.6.3';
+var FILES = ['./index.html', './help.html', './example.xml?v=1.6.3', './example.csv?v=1.6.3', './fill-blank-example.xml?v=1.6.3', './ai-prompt.txt?v=1.6.3', './default.xml?v=1.6.3', './guide.json?v=1.6.3', './style.css?v=1.6.3', './ai-style.css?v=1.6.3', './core.js?v=1.6.3', './csv.js?v=1.6.3', './storage.js?v=1.6.3', './ai.js?v=1.6.3', './site.js?v=1.6.3', './app.js?v=1.6.3', './icon.svg?v=1.6.3', './icon.ico?v=1.6.3', './manifest.webmanifest?v=1.6.3', './icon-192.png?v=1.6.3', './icon-512.png?v=1.6.3'];
 self.addEventListener('install', function (event) {
   // Do not skipWaiting on update: an old open tab keeps its complete old shell
   // until all tabs close, then the new worker activates and cleans old caches.

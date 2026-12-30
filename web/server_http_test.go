@@ -92,7 +92,7 @@ func TestEntityTagsAndCacheHeaders(t *testing.T) {
 			t.Errorf("conditional %q: code=%d body=%d", value, res.Code, res.Body.Len())
 		}
 	}
-	for _, target := range []string{"/", "/index.html?v=1.6.2", "/sw.js?v=1.6.2", "/site-config.js"} {
+	for _, target := range []string{"/", "/index.html?v=1.6.3", "/sw.js?v=1.6.3", "/site-config.js"} {
 		if res := requestTo(h, http.MethodGet, target, nil); res.Header().Get("Cache-Control") != "no-cache" {
 			t.Errorf("%s must revalidate", target)
 		}
@@ -221,7 +221,7 @@ func TestOptionalICPFilingNumber(t *testing.T) {
 		t.Fatalf("site-config.js must not be cached: %q", response.Header().Get("Cache-Control"))
 	}
 	index := requestTo(h, http.MethodGet, "/", nil)
-	if !strings.Contains(index.Body.String(), "site.js?v=1.6.2") || !strings.Contains(index.Body.String(), `id="site-icp"`) {
+	if !strings.Contains(index.Body.String(), "site.js?v=1.6.3") || !strings.Contains(index.Body.String(), `id="site-icp"`) {
 		t.Fatal("footer wiring missing from index")
 	}
 	// No filing number is invented when the deployer omits the option.

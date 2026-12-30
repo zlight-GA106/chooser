@@ -19,7 +19,11 @@
   function sumWrong() { return state.Wrongs.reduce(function (sum, item) { return sum + item.Count; }, 0); }
   function fm(value) { var n = Number(value); return isFinite(n) ? String(Math.round(n * 1000) / 1000) : '0'; }
   function isOnline() { return typeof navigator === 'undefined' || navigator.onLine !== false; }
-  function showNotice(text, error) { notice.textContent = text || ''; notice.className = 'notice' + (error ? ' error' : ''); notice.hidden = !text; }
+  function showNotice(text, error) {
+    var left = window.pageXOffset, top = window.pageYOffset;
+    notice.textContent = text || ''; notice.className = 'notice' + (error ? ' error' : ''); notice.hidden = !text;
+    if (view === 'quiz' && top > 0) restoreScroll(left, top);
+  }
   function errorText(error) { return error && error.message ? error.message : String(error); }
   function dateText(value) { var date = new Date(value); return !value || isNaN(date.getTime()) ? '' : date.toLocaleString(); }
   function statusLabel(value) { return { correct: '正确', partially_correct: '部分正确', incorrect: '错误', pending: '待批阅', review: '待复核' }[value] || '待复核'; }
@@ -60,10 +64,18 @@
   }
   function pendingItems() { return C.pendingItems(state); }
   function pendingCount() { return pendingItems().length; }
+  function restoreScroll(x, y) {
+    // Clamp after the new DOM is in place. A delayed callback could override a swipe.
+    var root = document.scrollingElement || document.documentElement;
+    var limit = Math.max(0, root.scrollHeight - root.clientHeight);
+    window.scrollTo(x, Math.max(0, Math.min(y, limit)));
+  }
   function show(name, keepScroll) {
     if (!state) return;
     if (view === 'editor' && name !== 'editor' && !leaveEditor()) return;
     if (view === 'quiz' && app.querySelector('.board')) ui.boardOpen = app.querySelector('.board').open;
+    var preserve = keepScroll || (view === 'quiz' && name === 'quiz');
+    var left = window.pageXOffset, top = window.pageYOffset;
     view = name;
     if (name === 'settings') renderSettings();
     else if (name === 'quiz') renderQuiz();
@@ -76,7 +88,9 @@
     else if (name === 'pending') renderPending();
     else if (name === 'history') renderHistory();
     else { view = 'home'; renderHome(); }
-    if (!keepScroll) window.scrollTo(0, 0);
+    if (view !== name) return;
+    if (preserve) restoreScroll(left, top);
+    else window.scrollTo(0, 0);
   }
 
   function aiProblem() {
@@ -325,9 +339,23 @@
         var b = bankById(w.BankId), q = b && b.Questions.filter(function (x) { return x.Id === w.QuestionId; })[0];
         if (!q) return '';
         var date = dateText(w.LastAt), attempt = w.LastAttempt || { Selected: w.LastSelected, Blanks: [], Status: 'incorrect', Score: 0, MaxScore: q.MaxScore || 1, Correct: false };
-        return reviewAttempt(q, attempt, '答错 ' + w.Count + ' 次 · ' + b.Name + ' · 第 ' + q.Number + ' 题' + (date ? ' · ' + date : ''));
+        var ids = ' data-bank-id="' + esc(w.BankId) + '" data-question-id="' + esc(w.QuestionId) + '"';
+        return '<div class="wrong-entry">' + reviewAttempt(q, attempt, '答错 ' + w.Count + ' 次 · ' + b.Name + ' · 第 ' + q.Number + ' 题' + (date ? ' · ' + date : '')) +
+          button('移除错题', 'remove-wrong', false, ids + ' class="danger"') + '</div>';
       }).join('') + (!list.length ? '<p class="muted">暂无符合条件的错题。</p>' : '') +
       (list.length > size ? '<div class="actions pager">' + button('上一页', 'wrong-prev', false, ui.wrongPage ? '' : ' disabled') + '<span>' + (ui.wrongPage + 1) + ' / ' + Math.ceil(list.length / size) + '</span>' + button('下一页', 'wrong-next', false, (ui.wrongPage + 1) * size < list.length ? '' : ' disabled') + '</div>' : '') + '</section>';
+  }
+  function removeWrong(element) {
+    var bankId = element.getAttribute('data-bank-id'), questionId = element.getAttribute('data-question-id');
+    if (!window.confirm('从错题本移除这道题及其累计答错次数？题库和历史成绩会保留。')) return;
+    if (store.kind === 'memory') { showNotice('当前浏览器无法持久保存，未移除错题。', true); return; }
+    if (aiRunning) { showNotice('AI 正在更新错题记录，请等阅卷结束后再移除。', true); return; }
+    var candidate = copyState();
+    if (!C.removeWrong(candidate, bankId, questionId)) { showNotice('没有找到这条错题记录。', true); return; }
+    commitCandidate(candidate, function () {
+      show('wrong', true);
+      showNotice('已移除错题。');
+    });
   }
   function questionMatches(q, query) {
     if (String(q.Number).indexOf(query) >= 0 || q.Text.toLowerCase().indexOf(query) >= 0 || q.Explanation.toLowerCase().indexOf(query) >= 0) return true;
@@ -484,7 +512,7 @@
     if (isFill(q) || !q.Options.some(function (o) { return o.Id === id; })) return;
     if (q.Answers.length === 1) s.Draft = [id];
     else if (s.Draft.indexOf(id) >= 0) s.Draft.splice(s.Draft.indexOf(id), 1); else s.Draft.push(id);
-    persist(); show('quiz', true);
+    persist(); show('quiz');
   }
   function clearDraftTimer() { if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; } draftDirty = false; }
   function queueDraftPersist() {
@@ -602,7 +630,7 @@
     else if (view === 'result') renderResult();
     else if (view === 'history') renderHistory();
     else if (view === 'wrong') renderWrongs();
-    else if (view === 'quiz' && state.Active && (state.Active.FeedbackPending || C.isReviewing(state.Active)) && !editing) renderQuiz();
+    else if (view === 'quiz' && state.Active && (state.Active.FeedbackPending || C.isReviewing(state.Active)) && !editing) show('quiz');
   }
   function submit() {
     if (view !== 'quiz' || !state.Active || state.Active.Completed || state.Active.FeedbackPending || C.isReviewing(state.Active) || working) return;
@@ -850,17 +878,17 @@
       if (action === 'mark') C.toggleMark(state.Active);
       if (action === 'jump') C.jump(state.Active, Number(element.getAttribute('data-index')));
       if (action === 'skip') C.moveNext(state.Active);
-      persist(); show('quiz', action === 'mark'); return;
+      persist(); show('quiz'); return;
     }
     if (action === 'previous') {
-      C.goPrevious(state); persist(); show('quiz', true); return;
+      C.goPrevious(state); persist(); show('quiz'); return;
     }
 
     if (action === 'next-review') {
-      C.goNextReview(state); persist(); show('quiz', true); return;
+      C.goNextReview(state); persist(); show('quiz'); return;
     }
     if (action === 'go-current') {
-      C.goCurrent(state); persist(); show('quiz', true); return;
+      C.goCurrent(state); persist(); show('quiz'); return;
     }
     if (action === 'option') { choose(element.getAttribute('data-id')); return; }
     if (action === 'submit') { submit(); return; }
@@ -871,6 +899,7 @@
     }
     if (action === 'finish') { finish(); return; }
     if (action === 'wrong' || action === 'wrong-current') { if (action === 'wrong-current') ui.bankFilter = state.Active ? state.Active.BankId : ''; ui.wrongPage = 0; show('wrong'); return; }
+    if (action === 'remove-wrong' && view === 'wrong') { removeWrong(element); return; }
     if (action === 'filter') {
       count = Number(byId('wrong-minimum').value); if (Math.floor(count) !== count || count < 1) throw new Error('次数请填写大于 0 的整数。');
       ui.minimum = count; ui.bankFilter = byId('wrong-bank').value; ui.wrongPage = 0; show('wrong'); return;
@@ -987,7 +1016,7 @@
         if (flag) state.AllowPreviousQuestion = false;
       } else state[setting] = flag;
       persist();
-      if (view === 'quiz') show('quiz', true);
+      if (view === 'quiz') show('quiz');
       else if (view === 'settings') show('settings', true);
       else if (view === 'home') show('home', true);
     }

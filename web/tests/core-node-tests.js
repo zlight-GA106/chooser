@@ -91,5 +91,35 @@ test('Out-of-order feedback and legacy feedback both resume the submitted questi
   C.advance(state); C.finish(state, b);
   assert.strictEqual(C.sessionStats(b, state.Active).unanswered, 1);
 });
+test('Removing a wrong is bank-specific and a new attempt restarts the count', function () {
+  var state = C.createState(), b = bank(), other = bank();
+  other.Id = 'other';
+  state.Banks = [b, other];
+  function miss(target, index, selection) {
+    state.Active = C.createSession(target, index, index, 1, false);
+    state.Active.Draft = [selection];
+    C.submit(state, target);
+    C.archiveActive(state);
+  }
+  miss(other, 1, 'A');
+  [1, 2, 3].forEach(function (number) {
+    var choice = number === 3 ? 'F' : 'A';
+    miss(b, number, choice);
+    miss(b, number, choice);
+    var history = clone(state.History), banks = clone(state.Banks);
+    assert.strictEqual(state.Wrongs[1].Count, 2);
+    assert.strictEqual(C.removeWrong(state, b.Id, 'q' + number), true);
+    assert.strictEqual(C.removeWrong(state, b.Id, 'q' + number), false);
+    assert.deepStrictEqual(clone(state.History), history);
+    assert.deepStrictEqual(clone(state.Banks), banks);
+    state = C.validateState(clone(state));
+    assert.strictEqual(state.Wrongs.length, 1);
+    assert.strictEqual(state.Wrongs[0].BankId, other.Id);
+    assert.strictEqual(state.History[0].Attempts[0].WrongRecorded, true);
+    miss(b, number, choice);
+    assert.strictEqual(state.Wrongs[1].Count, 1);
+    assert(C.removeWrong(state, b.Id, 'q' + number));
+  });
+});
 var output = report.join('\n') + '\n\n' + passed + ' passed, 0 failed.\n';
 fs.writeFileSync(path.join(__dirname, 'core-node-report.txt'), output, 'utf8'); console.log(output);
