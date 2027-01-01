@@ -70,15 +70,29 @@
     var limit = Math.max(0, root.scrollHeight - root.clientHeight);
     window.scrollTo(x, Math.max(0, Math.min(y, limit)));
   }
-  var lastQuizKey = '';
+  var lastSession = '', lastIndex = -1, lastCount = 0, transition = null;
+  var reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   function animateView(previous) {
-    var key = '';
-    if (view === 'quiz') key = state.Active.SessionId + ':' + C.displayedIndex(state.Active);
-    var changed = previous !== view || key !== lastQuizKey;
-    lastQuizKey = key;
-    if (!changed || !app.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-    app.animate([{opacity:0.62,transform:'translateY(5px)'}, {opacity:1,transform:'translateY(0)'}],
-      {duration:180, easing:'ease-out'});
+    var session = view === 'quiz' ? state.Active.SessionId : '';
+    var index = session ? C.displayedIndex(state.Active) : -1;
+    var sameQuiz = session && lastSession === session;
+    var changed = previous !== view || session !== lastSession || index !== lastIndex;
+    var offset = index > lastIndex ? 8 : -8;
+    var count = session ? state.Active.Attempts.length : 0;
+    if (sameQuiz && count > lastCount && !reducedMotion.matches) {
+      var bar = app.querySelector('.progress > span');
+      if (bar && bar.animate) bar.animate([{transform:'scaleX(' + lastCount / count + ')'}, {transform:'scaleX(1)'}],
+        {duration:240, easing:'ease-out'});
+    }
+    lastCount = count;
+    lastSession = session;
+    lastIndex = index;
+    if (!changed || !app.animate || reducedMotion.matches) return;
+    // Never queue transitions behind rapid navigation or wait to accept input.
+    if (transition) transition.cancel();
+    var from = sameQuiz ? 'translateX(' + offset + 'px)' : 'translateY(6px)';
+    transition = app.animate([{opacity:0.72, transform:from}, {opacity:1, transform:'none'}],
+      {duration:sameQuiz ? 165 : 210, easing:'cubic-bezier(.2,.75,.25,1)'});
   }
   function show(name, keepScroll) {
     if (!state) return;
@@ -615,6 +629,15 @@
     if (q.Answers.length === 1) s.Draft = [id];
     else if (s.Draft.indexOf(id) >= 0) s.Draft.splice(s.Draft.indexOf(id), 1); else s.Draft.push(id);
     persist(); show('quiz');
+    // A selection replaces the buttons. Animate the new one, not the detached target.
+    var options = app.querySelectorAll('[data-act="option"]');
+    for (var i = 0; i < options.length; i++) {
+      if (options[i].getAttribute('data-id') === id && options[i].animate && !reducedMotion.matches) {
+        options[i].animate([{transform:'scale(.986)'}, {transform:'scale(1)'}],
+          {duration:155, easing:'ease-out'});
+        break;
+      }
+    }
   }
   function clearDraftTimer() { if (draftTimer) { clearTimeout(draftTimer); draftTimer = null; } draftDirty = false; }
   function queueDraftPersist() {
@@ -1093,7 +1116,7 @@
     if (working) { if (actionElement(event.target) || link) event.preventDefault(); return; }
     if (link && !link.getAttribute('data-act') && view === 'editor' && !leaveEditor()) { event.preventDefault(); return; }
     var element = actionElement(event.target); if (!element || element.disabled) return;
-    if (element.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (element.animate && element.getAttribute('data-act') !== 'option' && !reducedMotion.matches) {
       element.animate([{opacity:0.7}, {opacity:1}], {duration:150, easing:'ease-out'});
     }
     event.preventDefault(); try { handle(element.getAttribute('data-act'), element); } catch (error) { showNotice(errorText(error), true); }
