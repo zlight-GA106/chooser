@@ -198,7 +198,7 @@ select:disabled{cursor:default;opacity:.6}
  .card-title,.quiz-heading{padding-bottom:12px;margin-bottom:16px}
 }
 @media(prefers-reduced-motion:no-preference){
- .app-header,.guide-section,.help-intro{animation:reveal-list .22s ease-out}
+ .app-header{animation:reveal-list .22s ease-out}
  .field select,select{transition:background-color .16s ease-out,border-color .16s ease-out,box-shadow .16s ease-out}
  .field select:hover,select:hover{border-color:var(--primary)}
  .field select:focus,select:focus{box-shadow:0 0 0 4px var(--tint)}
@@ -217,3 +217,20 @@ select:disabled{cursor:default;opacity:.6}
   select:open::picker-icon{transform:rotate(180deg)}
  }
 }
+#guide .guide-section h2{border-bottom:1px solid var(--line);padding-bottom:12px;margin:0 0 16px;font-size:1.24rem;line-height:1.45}
+#guide .guide-section p,#guide .guide-section li{line-height:1.8}
+#guide .guide-section li+li{margin-top:8px}
+#guide details summary{cursor:pointer;color:var(--primary);font-weight:600;padding:9px 0}
+#guide .guide-section:target{border-color:var(--primary)}
+#guide .guide-section:focus{outline:none}
+@media(min-width:700px){.guide-toc ol{display:grid;grid-template-columns:1fr 1fr;column-gap:32px}}
+@media(prefers-reduced-motion:no-preference){
+ #guide a,.help-header a,.help-bottom a{transition:transform .12s ease-out,background-color .14s,color .14s}
+ #guide a:active,.help-header a:active,.help-bottom a:active{transform:scale(.975)}
+ #guide .guide-section{transition:border-color .18s ease-out}
+ #guide .guide-toc[open] ol{animation:reveal-list .18s ease-out}
+}
+.guide-back{display:inline-flex;align-items:center;min-height:44px;padding:4px 12px;margin-top:12px;border-radius:11px;color:var(--primary);background:var(--tint);text-decoration:none;font-size:.9rem;font-weight:600}
+.guide-back:hover{background:var(--primary);color:var(--on-primary)}
+@media(max-width:560px){#guide .guide-section ol,#guide .guide-section ul{padding-left:1.4em}}
+@media(prefers-reduced-motion:no-preference){html.help-page{scroll-behavior:smooth}}

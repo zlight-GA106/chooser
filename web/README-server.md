@@ -2,12 +2,19 @@
 
 只使用 Go 标准库。编译时把 `dist/` 中的网页、题库、图标、帮助、示例和 AI 提示词一起嵌入服务端；运行不需要 Node.js、Python、Go 运行时、外置网页目录或数据库。答题、题库、错题、进度和历史仍保存在访问者浏览器。
 
+## 选择版本
+
+已发布的 v1.6.3 下载包对应旧版网页。部署当前源码请按下文构建。Go 程序在编译时嵌入 dist，修改帮助、图标或样式后要重新构建。纯静态站点需完整同步 dist，保留原有站点地址。
+
+升级后，联网打开站点，关闭旧页面并重新打开。新版首页点击「检查更新」，在页面内确认后会重新下载应用资源。不要清空 IndexedDB。可打开 help.html 检查新版目录、返回目录按钮和 EasyChooser 图标。详细使用步骤见 [网页版帮助](dist/help.html)。
+
 ## Windows 部署
 
-Windows x86-64 下将 `easychooser-web-v1.6.3-windows-amd64.exe` 下载到本地，在该目录打开 PowerShell。
+在源码的 web 目录打开 PowerShell，使用 Go 1.22 或以上版本构建和启动。
 
 ```powershell
-.\easychooser-web-v1.6.3-windows-amd64.exe -addr 127.0.0.1:8088
+go build -trimpath -o EasyChooser.exe .
+.\EasyChooser.exe -addr 127.0.0.1:8088
 ```
 
 打开 http://127.0.0.1:8088/。服务端已嵌入网页和默认题库。
@@ -17,9 +24,9 @@ Windows x86-64 下将 `easychooser-web-v1.6.3-windows-amd64.exe` 下载到本地
 下载单文件，或在本目录用 Go 构建。默认内嵌 dist，更新网页后重新编译即可。
 
 ```bash
-CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o easychooser-web-v1.6.3-linux-amd64 .
-chmod +x easychooser-web-v1.6.3-linux-amd64
-./easychooser-web-v1.6.3-linux-amd64 -addr 127.0.0.1:8088 -base-path /quiz/
+CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags="-s -w" -o easychooser-web-v1.6.4-linux-amd64 .
+chmod +x easychooser-web-v1.6.4-linux-amd64
+./easychooser-web-v1.6.4-linux-amd64 -addr 127.0.0.1:8088 -base-path /quiz/
 ```
 
 Nginx 的 HTTPS 站点中加入以下配置，保留子路径。根路径部署时将两处 /quiz/ 改成 /。
