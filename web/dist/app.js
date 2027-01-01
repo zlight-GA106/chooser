@@ -77,6 +77,8 @@
     var index = session ? C.displayedIndex(state.Active) : -1;
     var sameQuiz = session && lastSession === session;
     var changed = previous !== view || session !== lastSession || index !== lastIndex;
+    // Filters and pagination replace lists without a route change.
+    if (view === 'wrong' || view === 'history' || view === 'manage' || view === 'bank-detail') changed = true;
     var offset = index > lastIndex ? 8 : -8;
     var count = session ? state.Active.Attempts.length : 0;
     if (sameQuiz && count > lastCount && !reducedMotion.matches) {
@@ -238,7 +240,7 @@
     if (bank && (!ui.end || ui.bank !== bank.Id)) initRange(bank);
     var options = state.Banks.map(function (b) { return '<option value="' + esc(b.Id) + '"' + (bank && bank.Id === b.Id ? ' selected' : '') + '>' + esc(b.Name) + ' · ' + b.Questions.length + ' 题</option>'; }).join('');
     var resume = s && activeBank() ? button(!s.Completed || s.FeedbackPending ? '继续上次进度' : '查看上次成绩', !s.Completed || s.FeedbackPending ? 'resume' : 'result', false) : '';
-    app.innerHTML = '<section class="card"><div class="card-title"><h1>题库选择器</h1><div class="home-tools">' + button('设置', 'settings', false) +
+    app.innerHTML = '<section class="card"><div class="card-title"><h1>选择题库</h1><div class="home-tools">' + button('设置', 'settings', false) +
       button('检查更新', 'check-update', false) + '</div></div>' + beginnerGuide() +
       '<div class="field"><label for="bank-picker">选择已有题库</label><select id="bank-picker"' + (bank ? '' : ' disabled') + '>' + (options || '<option>请先导入题库</option>') + '</select></div>' +
       '<button type="button" class="upload" data-act="import" title="选择 CSV 或 XML 文件，或拖入窗口">＋ 导入题库（CSV / XML）</button>' +
