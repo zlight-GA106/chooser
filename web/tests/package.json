@@ -1,7 +1,7 @@
 {
   "name": "easychooser-web-tests",
   "private": true,
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "Development-only browser and core test dependencies for EasyChooser Web. Not used by the production server or PWA.",
   "scripts": {
     "test:core": "node core-node-tests.js && node storage-tests.js && node fill-node-tests.js && node csv-node-tests.js && node management-node-tests.js",

@@ -1,11 +1,33 @@
 /* Static app shell stays on device; user banks and answers never leave IndexedDB.
  * AI endpoints are POST-only and deliberately excluded from every cache path. */
-var VERSION = 'chooser-shell-1.6.3';
-var FILES = ['./index.html', './help.html', './example.xml?v=1.6.3', './example.csv?v=1.6.3', './fill-blank-example.xml?v=1.6.3', './ai-prompt.txt?v=1.6.3', './default.xml?v=1.6.3', './guide.json?v=1.6.3', './style.css?v=1.6.3', './ai-style.css?v=1.6.3', './core.js?v=1.6.3', './csv.js?v=1.6.3', './storage.js?v=1.6.3', './ai.js?v=1.6.3', './site.js?v=1.6.3', './app.js?v=1.6.3', './icon.svg?v=1.6.3', './icon.ico?v=1.6.3', './manifest.webmanifest?v=1.6.3', './icon-192.png?v=1.6.3', './icon-512.png?v=1.6.3'];
+var VERSION = 'chooser-shell-1.6.4';
+var FILES = ['./index.html', './help.html', './example.xml?v=1.6.4', './example.csv?v=1.6.4', './fill-blank-example.xml?v=1.6.4', './ai-prompt.txt?v=1.6.4', './default.xml?v=1.6.4', './guide.json?v=1.6.4', './style.css?v=1.6.4', './ai-style.css?v=1.6.4', './core.js?v=1.6.4', './csv.js?v=1.6.4', './storage.js?v=1.6.4', './ai.js?v=1.6.4', './site.js?v=1.6.4', './app.js?v=1.6.4', './icon.svg?v=1.6.4', './icon.ico?v=1.6.4', './manifest.webmanifest?v=1.6.4', './icon-192.png?v=1.6.4', './icon-512.png?v=1.6.4'];
+// Replace the whole scoped shell in one batch. If any download fails the old
+// entries stay usable. Other sites' caches and IndexedDB are never cleared.
+function refreshFiles() {
+  return caches.open(VERSION).then(function (cache) {
+    var urls = FILES.map(function (file) { return new URL(file, self.registration.scope).href; });
+    return cache.addAll(urls.map(function (url) {
+      return new Request(url, {cache:'reload', redirect:'error'});
+    })).then(function () {
+      return cache.keys().then(function (keys) {
+        return Promise.all(keys.filter(function (request) {
+          return request.url.indexOf(self.registration.scope) === 0 && urls.indexOf(request.url) < 0;
+        }).map(function (request) { return cache.delete(request); }));
+      });
+    });
+  });
+}
 self.addEventListener('install', function (event) {
-  // Do not skipWaiting on update: an old open tab keeps its complete old shell
-  // until all tabs close, then the new worker activates and cleans old caches.
-  event.waitUntil(caches.open(VERSION).then(function (cache) { return cache.addAll(FILES); }));
+  event.waitUntil(refreshFiles());
+});
+self.addEventListener('message', function (event) {
+  if (event.data === 'activate-shell') event.waitUntil(self.skipWaiting());
+  if (event.data === 'refresh-shell' && event.ports[0]) {
+    var port = event.ports[0];
+    event.waitUntil(refreshFiles().then(function () { port.postMessage('ready'); },
+      function () { port.postMessage('failed'); }));
+  }
 });
 self.addEventListener('activate', function (event) {
   event.waitUntil(caches.keys().then(function (keys) {
@@ -14,7 +36,7 @@ self.addEventListener('activate', function (event) {
 });
 self.addEventListener('fetch', function (event) {
   var request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  if (request.cache === 'reload' || request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
   var scope = self.registration.scope;
   if (request.url.indexOf(scope) !== 0) return;
   var path = new URL(request.url).pathname;

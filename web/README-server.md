@@ -1,4 +1,4 @@
-# EasyChooser Web v1.6.3 Go 服务端
+# EasyChooser Web v1.6.4 Go 服务端
 
 只使用 Go 标准库。编译时把 `dist/` 中的网页、题库、图标、帮助、示例和 AI 提示词一起嵌入服务端；运行不需要 Node.js、Python、Go 运行时、外置网页目录或数据库。答题、题库、错题、进度和历史仍保存在访问者浏览器。
 
@@ -45,3 +45,5 @@ location /quiz/ {
 在 web 目录执行 `go test ./...`。Node 测试依赖见 tests/package.json。用 `node tests/core-node-tests.js`、`node tests/csv-node-tests.js`、`node tests/management-node-tests.js`、`node tests/fill-node-tests.js`、`node tests/ai-gateway-tests.cjs` 验证答题、题库和模拟 AI。在本机启动子路径服务并设置 CHOOSER_URL 后运行 `node tests/ui-v162-tests.cjs` 和 `node tests/ui-v163-tests.cjs`。浏览器测试使用独立临时用户数据。AI 测试只使用模拟响应。
 
 v1.6.3 回归用例覆盖题号跳转、立即评分与异步反馈的滚动位置，以及错题移除、写入回滚、分页、刷新恢复和再次计数。服务端和测试程序都在同一台电脑运行时，可用 `-base-path /quiz/` 参数，环境变量 `CHOOSER_URL` 指向完整入口地址。
+
+Web v1.6.4 专项验证：将环境变量 CHOOSER_URL 指向本机服务地址（含尾部斜杠），运行 `node tests/ui-v164-tests.cjs`。该脚本使用独立浏览器上下文，检查筛选后的 XML、首次指引、动画和手动刷新后的本地记录。

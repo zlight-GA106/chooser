@@ -154,3 +154,16 @@ button,a.button,summary{touch-action:manipulation}.card-title h1{min-width:0}.ac
   .wrong-entry .review{flex-basis:100%}
   .wrong-entry button{margin:8px 0 0 auto}
 }
+.home-tools{display:flex;flex-wrap:wrap;justify-content:flex-end;margin:-4px}
+.home-tools button{margin:4px}
+.starter{margin:18px 0;padding:14px 18px;border:1px solid var(--line);border-radius:14px;background:var(--tint)}
+.starter summary{color:var(--primary);font-weight:600;cursor:pointer;line-height:1.8}
+.starter ol{padding-left:1.35em;line-height:1.75}
+.starter li+li{margin-top:8px}
+@media(max-width:520px){.card-title{flex-wrap:wrap}.home-tools{justify-content:flex-start}.starter{padding:12px}}
+@media(prefers-reduced-motion:no-preference){
+ button,.button,.option{transition:transform .12s ease-out,background-color .14s,color .14s,border-color .14s}
+ button:active:not(:disabled),.button:active{transform:scale(.967)}
+ .starter[open] ol,.review[open] .review-body,.board[open] .numbers{animation:reveal-list .18s ease-out}
+ @keyframes reveal-list{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
+}

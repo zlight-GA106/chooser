@@ -70,12 +70,23 @@
     var limit = Math.max(0, root.scrollHeight - root.clientHeight);
     window.scrollTo(x, Math.max(0, Math.min(y, limit)));
   }
+  var lastQuizKey = '';
+  function animateView(previous) {
+    var key = '';
+    if (view === 'quiz') key = state.Active.SessionId + ':' + C.displayedIndex(state.Active);
+    var changed = previous !== view || key !== lastQuizKey;
+    lastQuizKey = key;
+    if (!changed || !app.animate || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    app.animate([{opacity:0.62,transform:'translateY(5px)'}, {opacity:1,transform:'translateY(0)'}],
+      {duration:180, easing:'ease-out'});
+  }
   function show(name, keepScroll) {
     if (!state) return;
     if (view === 'editor' && name !== 'editor' && !leaveEditor()) return;
     if (view === 'quiz' && app.querySelector('.board')) ui.boardOpen = app.querySelector('.board').open;
     var preserve = keepScroll || (view === 'quiz' && name === 'quiz');
     var left = window.pageXOffset, top = window.pageYOffset;
+    var previous = view;
     view = name;
     if (name === 'settings') renderSettings();
     else if (name === 'quiz') renderQuiz();
@@ -91,6 +102,7 @@
     if (view !== name) return;
     if (preserve) restoreScroll(left, top);
     else window.scrollTo(0, 0);
+    animateView(previous);
   }
 
   function aiProblem() {
@@ -126,12 +138,82 @@
       ui.start = range[0]; ui.end = range[1];
     }
   }
+  function checkUpdate() {
+    if (aiRunning) { showNotice('请等本轮 AI 阅卷结束再刷新。', true); return; }
+    if (!navigator.onLine) { showNotice('当前离线，请联网后再检查更新。', true); return; }
+    if (!window.confirm('重新下载网页资源并刷新？题库、作答和成绩会保留，当前页面的 API Key 需重新填写。')) return;
+    working = true;
+    var control = app.querySelector('[data-act="check-update"]');
+    control.disabled = true; control.textContent = '正在更新…';
+    function refreshShell(worker) {
+      return new Promise(function (resolve, reject) {
+        var channel = new MessageChannel();
+        var timer = setTimeout(function () {
+          channel.port1.close();
+          reject(new Error('更新超时，请关闭本站其他标签页后重试。'));
+        }, 45000);
+        channel.port1.onmessage = function (event) {
+          clearTimeout(timer);
+          channel.port1.close();
+          if (event.data === 'ready') resolve();
+          else reject(new Error('下载资源失败，保留原有离线版本。'));
+        };
+        worker.postMessage('refresh-shell', [channel.port2]);
+      });
+    }
+    function refreshRegistration(registration) {
+      if (!registration || registration.scope !== new URL('./',location.href).href) return;
+      return registration.update().then(function () {
+        var worker = registration.installing || registration.waiting;
+        if (!worker) return refreshShell(registration.active);
+        // The new worker installs a complete shell before accepting activation.
+        return new Promise(function (resolve, reject) {
+          function changed() {
+            if (worker.state === 'installed') worker.postMessage('activate-shell');
+            if (worker.state === 'activated' || worker.state === 'redundant') {
+              worker.removeEventListener('statechange', changed);
+              if (worker.state === 'activated') resolve();
+              else reject(new Error('新版资源不完整，请稍后重试。'));
+            }
+          }
+          worker.addEventListener('statechange', changed);
+          changed();
+        });
+      });
+    }
+    persist().then(function (saved) {
+      if (!saved) throw new Error('进度未能保存，已取消刷新。');
+      return fetch('./index.html', {cache:'reload'}).then(function (response) {
+        if (!response.ok) throw new Error('无法读取新版首页。');
+        if (!navigator.serviceWorker) return;
+        return navigator.serviceWorker.getRegistration('./').then(refreshRegistration);
+      });
+    }).then(function () {
+      working = false;
+      window.location.reload();
+    }).catch(function (error) {
+      working = false; control.disabled = false; control.textContent = '检查更新';
+      showNotice('更新失败：' + errorText(error), true);
+    });
+  }
+
+  function beginnerGuide() {
+    var first = true;
+    try { first = !localStorage.getItem('chooser-guide:' + location.pathname); } catch (ignored) {}
+    return '<details class="starter" id="starter"' + (first ? ' open' : '') + '><summary>新手指引</summary>' +
+      '<ol><li><strong>选题库</strong>　先试用内置题库，或点击「导入题库」选择 XML 或 CSV 文件。</li>' +
+      '<li><strong>开始练习</strong>　点击「开始答题」顺序作答，或点击「随机考试」指定抽题数量。设置中可调整题号范围和评分方式。</li>' +
+      '<li><strong>切换题目</strong>　提交前可在答题卡中跳题、标记。选「保存并返回」后，下次从首页继续。</li>' +
+      '<li><strong>复习错题</strong>　交卷后打开错题本，按次数筛选，重练或导出 XML。换设备前请先在设置的题库管理中备份。</li></ol>' +
+      '<div class="actions">' + button('知道了', 'guide-done', true) + '<a href="help.html" class="button">查看完整帮助</a></div></details>';
+  }
   function renderHome() {
     var bank = selectedBank(), s = state.Active, pending = pendingCount();
     if (bank && (!ui.end || ui.bank !== bank.Id)) initRange(bank);
     var options = state.Banks.map(function (b) { return '<option value="' + esc(b.Id) + '"' + (bank && bank.Id === b.Id ? ' selected' : '') + '>' + esc(b.Name) + ' · ' + b.Questions.length + ' 题</option>'; }).join('');
     var resume = s && activeBank() ? button(!s.Completed || s.FeedbackPending ? '继续上次进度' : '查看上次成绩', !s.Completed || s.FeedbackPending ? 'resume' : 'result', false) : '';
-    app.innerHTML = '<section class="card"><div class="card-title"><h1>题库选择器</h1>' + button('设置', 'settings', false) + '</div>' +
+    app.innerHTML = '<section class="card"><div class="card-title"><h1>题库选择器</h1><div class="home-tools">' + button('设置', 'settings', false) +
+      button('检查更新', 'check-update', false) + '</div></div>' + beginnerGuide() +
       '<div class="field"><label for="bank-picker">选择已有题库</label><select id="bank-picker"' + (bank ? '' : ' disabled') + '>' + (options || '<option>请先导入题库</option>') + '</select></div>' +
       '<button type="button" class="upload" data-act="import" title="选择 CSV 或 XML 文件，或拖入窗口">＋ 导入题库（CSV / XML）</button>' +
       '<div class="settings"><label class="check-label"><input type="checkbox" data-setting="ShuffleOptions" id="shuffle-options"' + checked(state.ShuffleOptions) + '>随机选项</label></div>' +
@@ -328,13 +410,33 @@
   function filteredWrongs() {
     return state.Wrongs.filter(function (w) { return w.Count >= ui.minimum && (!ui.bankFilter || w.BankId === ui.bankFilter); }).sort(function (a, b) { return b.Count - a.Count || (a.LastAt > b.LastAt ? -1 : 1); });
   }
+  function exportWrongs() {
+    var list = filteredWrongs(), banks = Object.create(null);
+    if (!list.length) throw new Error('当前筛选范围没有错题。');
+    // The same question ID may occur in more than one bank. Preserve the filtered order.
+    var questions = list.map(function (record) {
+      if (!banks[record.BankId]) {
+        var bank = bankById(record.BankId), index = Object.create(null);
+        if (!bank) throw new Error('找不到错题所属题库。');
+        bank.Questions.forEach(function (question) { index[question.Id] = question; });
+        banks[record.BankId] = index;
+      }
+      var question = banks[record.BankId][record.QuestionId];
+      if (!question) throw new Error('找不到错题原题，请重新打开错题本。');
+      return question;
+    });
+    var name = (ui.bankFilter ? bankById(ui.bankFilter).Name + '-' : '') + '错题本-' + questions.length + '题';
+    var xml = C.currentXml({ Name: name, Questions: questions });
+    download(safeName(name) + '.xml', xml, 'application/xml;charset=utf-8');
+  }
   function renderWrongs() {
     var list = filteredWrongs(), size = 30;
     ui.wrongPage = Math.max(0, Math.min(ui.wrongPage, Math.max(0, Math.ceil(list.length / size) - 1)));
     app.innerHTML = '<section class="card"><div class="card-title"><h1>我的错题本</h1>' + button('返回首页', 'home', false) + '</div><p class="stat-number">共 ' + state.Wrongs.length + ' 道错题 / 累计答错 ' + sumWrong() + ' 次</p>' +
       '<div class="range section-title"><div class="field"><label for="wrong-bank">题库筛选</label><select id="wrong-bank"><option value="">全部题库</option>' + state.Banks.map(function (b) { return '<option value="' + esc(b.Id) + '"' + (ui.bankFilter === b.Id ? ' selected' : '') + '>' + esc(b.Name) + '</option>'; }).join('') + '</select></div>' +
       '<div class="field"><label for="wrong-minimum">至少答错次数</label><input id="wrong-minimum" type="number" min="1" step="1" inputmode="numeric" value="' + ui.minimum + '"></div></div>' +
-      '<div class="actions">' + button('筛选', 'filter', true) + (list.length && (ui.bankFilter || state.Banks.length === 1) ? button('重练筛选错题', 'retry-filter', false) : '') + '</div><p class="small muted section-title">当前筛选 ' + list.length + ' 题 · 按答错次数排序 · 部分正确也计入错题</p>' +
+      '<div class="actions">' + button('筛选', 'filter', true) +
+      button('导出错题到xml', 'export-wrongs', false, list.length ? '' : ' disabled') + (list.length && (ui.bankFilter || state.Banks.length === 1) ? button('重练筛选错题', 'retry-filter', false) : '') + '</div><p class="small muted section-title">当前筛选 ' + list.length + ' 题 · 按答错次数排序 · 部分正确也计入错题</p>' +
       list.slice(ui.wrongPage * size, (ui.wrongPage + 1) * size).map(function (w) {
         var b = bankById(w.BankId), q = b && b.Questions.filter(function (x) { return x.Id === w.QuestionId; })[0];
         if (!q) return '';
@@ -824,9 +926,9 @@
   }
 
   function handle(action, element) {
+    if (working) return;
     if (action === 'settings') { show('settings'); return; }
     var b, s, list, count, input, key, item, items;
-    if (working) return;
     if (action === 'restore') { byId('backup-input').click(); return; }
     if (action === 'reload') { window.location.reload(); return; }
     if (!ready || working) return;
@@ -858,6 +960,13 @@
     if (action === 'import') { byId('xml-input').click(); return; }
     if (action === 'start') { begin(false); return; }
     if (action === 'exam') { openExam(); return; }
+    if (action === 'check-update') { checkUpdate(); return; }
+    if (action === 'guide-done') {
+      byId('starter').open = false;
+      byId('starter').querySelector('summary').focus();
+      try { localStorage.setItem('chooser-guide:' + location.pathname, 'done'); } catch (ignored) {}
+      return;
+    }
     if (action === 'close-modal') { closeModal(); return; }
     if (action === 'confirm-exam') {
       var r = getRange(); count = Number(byId('exam-count').value);
@@ -900,6 +1009,7 @@
     if (action === 'finish') { finish(); return; }
     if (action === 'wrong' || action === 'wrong-current') { if (action === 'wrong-current') ui.bankFilter = state.Active ? state.Active.BankId : ''; ui.wrongPage = 0; show('wrong'); return; }
     if (action === 'remove-wrong' && view === 'wrong') { removeWrong(element); return; }
+    if (action === 'export-wrongs') { exportWrongs(); return; }
     if (action === 'filter') {
       count = Number(byId('wrong-minimum').value); if (Math.floor(count) !== count || count < 1) throw new Error('次数请填写大于 0 的整数。');
       ui.minimum = count; ui.bankFilter = byId('wrong-bank').value; ui.wrongPage = 0; show('wrong'); return;
@@ -983,6 +1093,9 @@
     if (working) { if (actionElement(event.target) || link) event.preventDefault(); return; }
     if (link && !link.getAttribute('data-act') && view === 'editor' && !leaveEditor()) { event.preventDefault(); return; }
     var element = actionElement(event.target); if (!element || element.disabled) return;
+    if (element.animate && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      element.animate([{opacity:0.7}, {opacity:1}], {duration:150, easing:'ease-out'});
+    }
     event.preventDefault(); try { handle(element.getAttribute('data-act'), element); } catch (error) { showNotice(errorText(error), true); }
   });
   document.addEventListener('input', function (event) {

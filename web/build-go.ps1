@@ -7,7 +7,7 @@ $sourceDirectory = $PSScriptRoot
 $oldCgo = $env:CGO_ENABLED
 $oldGoos = $env:GOOS
 $oldGoarch = $env:GOARCH
-$version = '1.6.3'
+$version = '1.6.4'
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
 Push-Location -LiteralPath $sourceDirectory
 try {
