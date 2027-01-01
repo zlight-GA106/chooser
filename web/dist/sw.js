@@ -1,7 +1,7 @@
 /* Static app shell stays on device; user banks and answers never leave IndexedDB.
  * AI endpoints are POST-only and deliberately excluded from every cache path. */
-var VERSION = 'chooser-shell-1.6.4-motion';
-var FILES = ['./index.html', './help.html', './example.xml?v=1.6.4', './example.csv?v=1.6.4', './fill-blank-example.xml?v=1.6.4', './ai-prompt.txt?v=1.6.4', './default.xml?v=1.6.4', './guide.json?v=1.6.4', './style.css?v=1.6.4-motion', './ai-style.css?v=1.6.4-motion', './core.js?v=1.6.4', './csv.js?v=1.6.4', './storage.js?v=1.6.4', './ai.js?v=1.6.4', './site.js?v=1.6.4', './app.js?v=1.6.4-motion', './icon.svg?v=1.6.4', './icon.ico?v=1.6.4', './manifest.webmanifest?v=1.6.4', './icon-192.png?v=1.6.4', './icon-512.png?v=1.6.4'];
+var VERSION = 'chooser-shell-1.6.4-dialog';
+var FILES = ['./index.html', './help.html', './example.xml?v=1.6.4', './example.csv?v=1.6.4', './fill-blank-example.xml?v=1.6.4', './ai-prompt.txt?v=1.6.4', './default.xml?v=1.6.4', './guide.json?v=1.6.4', './style.css?v=1.6.4-dialog', './ai-style.css?v=1.6.4-dialog', './core.js?v=1.6.4', './csv.js?v=1.6.4', './storage.js?v=1.6.4', './ai.js?v=1.6.4', './site.js?v=1.6.4', './app.js?v=1.6.4-dialog', './icon.svg?v=1.6.4', './icon.ico?v=1.6.4', './manifest.webmanifest?v=1.6.4', './icon-192.png?v=1.6.4', './icon-512.png?v=1.6.4'];
 // Replace the whole scoped shell in one batch. If any download fails the old
 // entries stay usable. Other sites' caches and IndexedDB are never cleared.
 function refreshFiles() {

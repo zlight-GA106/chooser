@@ -96,7 +96,10 @@
   }
   function show(name, keepScroll) {
     if (!state) return;
-    if (view === 'editor' && name !== 'editor' && !leaveEditor()) return;
+    if (view === 'editor' && name !== 'editor') {
+      if (editorDirty()) return discardChanges(function () { show(name, keepScroll); });
+      editor = null;
+    }
     if (view === 'quiz' && app.querySelector('.board')) ui.boardOpen = app.querySelector('.board').open;
     var preserve = keepScroll || (view === 'quiz' && name === 'quiz');
     var left = window.pageXOffset, top = window.pageYOffset;
@@ -152,10 +155,10 @@
       ui.start = range[0]; ui.end = range[1];
     }
   }
-  function checkUpdate() {
+  function checkUpdate(confirmed) {
     if (aiRunning) { showNotice('请等本轮 AI 阅卷结束再刷新。', true); return; }
     if (!navigator.onLine) { showNotice('当前离线，请联网后再检查更新。', true); return; }
-    if (!window.confirm('重新下载网页资源并刷新？题库、作答和成绩会保留，当前页面的 API Key 需重新填写。')) return;
+    if (!confirmed) return ask('重新下载网页资源并刷新？题库、作答和成绩会保留，当前页面的 API Key 需重新填写。', '刷新页面', function () { checkUpdate(true); });
     working = true;
     var control = app.querySelector('[data-act="check-update"]');
     control.disabled = true; control.textContent = '正在更新…';
@@ -211,15 +214,24 @@
     });
   }
 
+  // Details keeps native keyboard/touch behavior. Animate the contents every
+  // time they become visible, even when reopening the same guide.
+  document.addEventListener('toggle', function (event) {
+    var guide = event.target;
+    if (guide.id !== 'starter' || !guide.open || !guide.animate || reducedMotion.matches) return;
+    var content = guide.querySelector('.starter-content');
+    content.animate([
+      {height:'0px', opacity:0, transform:'translateY(-5px)'},
+      {height:content.scrollHeight + 'px', opacity:1, transform:'translateY(0)'}
+    ], {duration:260, easing:'cubic-bezier(.2,.7,.28,1)'});
+  }, true);
   function beginnerGuide() {
-    var first = true;
-    try { first = !localStorage.getItem('chooser-guide:' + location.pathname); } catch (ignored) {}
-    return '<details class="starter" id="starter"' + (first ? ' open' : '') + '><summary>新手指引</summary>' +
+    return '<details class="starter" id="starter"><summary>新手指引</summary><div class="starter-content">' +
       '<ol><li><strong>选题库</strong>　先试用内置题库，或点击「导入题库」选择 XML 或 CSV 文件。</li>' +
       '<li><strong>开始练习</strong>　点击「开始答题」顺序作答，或点击「随机考试」指定抽题数量。设置中可调整题号范围和评分方式。</li>' +
       '<li><strong>切换题目</strong>　提交前可在答题卡中跳题、标记。选「保存并返回」后，下次从首页继续。</li>' +
       '<li><strong>复习错题</strong>　交卷后打开错题本，按次数筛选，重练或导出 XML。换设备前请先在设置的题库管理中备份。</li></ol>' +
-      '<div class="actions">' + button('知道了', 'guide-done', true) + '<a href="help.html" class="button">查看完整帮助</a></div></details>';
+      '<div class="actions">' + button('知道了', 'guide-done', true) + '<a href="help.html" class="button">查看完整帮助</a></div></div></details>';
   }
   function renderHome() {
     var bank = selectedBank(), s = state.Active, pending = pendingCount();
@@ -461,9 +473,9 @@
       }).join('') + (!list.length ? '<p class="muted">暂无符合条件的错题。</p>' : '') +
       (list.length > size ? '<div class="actions pager">' + button('上一页', 'wrong-prev', false, ui.wrongPage ? '' : ' disabled') + '<span>' + (ui.wrongPage + 1) + ' / ' + Math.ceil(list.length / size) + '</span>' + button('下一页', 'wrong-next', false, (ui.wrongPage + 1) * size < list.length ? '' : ' disabled') + '</div>' : '') + '</section>';
   }
-  function removeWrong(element) {
+  function removeWrong(element, confirmed) {
     var bankId = element.getAttribute('data-bank-id'), questionId = element.getAttribute('data-question-id');
-    if (!window.confirm('从错题本移除这道题及其累计答错次数？题库和历史成绩会保留。')) return;
+    if (!confirmed) return ask('从错题本移除这道题及其累计答错次数？题库和历史成绩会保留。', '移除错题', function () { removeWrong(element, true); });
     if (store.kind === 'memory') { showNotice('当前浏览器无法持久保存，未移除错题。', true); return; }
     if (aiRunning) { showNotice('AI 正在更新错题记录，请等阅卷结束后再移除。', true); return; }
     var candidate = copyState();
@@ -530,10 +542,11 @@
     });
   }
   function editorDirty() { return !!editor && (editor.name !== editor.initialName || editor.xml !== editor.initialXml); }
-  function leaveEditor() {
-    if (!editor) return true;
-    if (editorDirty() && !window.confirm('放弃尚未保存的题库修改？')) return false;
-    editor = null; return true;
+  function discardChanges(next) {
+    ask('未保存的题库修改将丢失，确认离开编辑器？', '放弃修改', function () {
+      editor = null;
+      next();
+    });
   }
   function openEditor(bank) {
     editor = { bankId: bank ? bank.Id : '', name: bank ? bank.Name : '新题库', xml: bank ? C.currentXml(bank) : EXAMPLE_XML, returnView: view === 'bank-detail' ? 'bank-detail' : 'manage' };
@@ -560,7 +573,7 @@
     try { var preview = C.previewBank(editor.name, editor.xml); editorMessage('校验通过，共 ' + preview.Questions.length + ' 题。', false); return preview; }
     catch (error) { editorMessage(errorText(error), true); return null; }
   }
-  function saveEditor() {
+  function saveEditor(confirmed) {
     if (!editor || working) return;
     readEditor();
     var candidate = copyState(), bank, oldId = editor.bankId;
@@ -571,7 +584,7 @@
     if (removed > 0) impacts.push('移除 ' + removed + ' 道已修改或删除题目的错题记录');
     if (historyRemoved > 0) impacts.push('移除 ' + historyRemoved + ' 条引用已变题目的历史成绩');
     if (resets) impacts.push('结束该题库的当前答题进度');
-    if (impacts.length && !window.confirm('本次修改将' + impacts.join('，并') + '。其余未改题目的记录会保留。保存修改？')) return;
+    if (impacts.length && !confirmed) return ask('本次修改将' + impacts.join('，并') + '。其余未改题目的记录会保留。保存修改？', '保存修改', function () { saveEditor(true); });
     commitCandidate(candidate, function () {
       if (ui.bankFilter === oldId) { ui.bankFilter = bank.Id; ui.wrongPage = 0; }
       editor = null; ui.detailId = bank.Id; ui.detailQuery = ''; ui.detailPage = 0; ui.end = 0;
@@ -589,22 +602,23 @@
     catch (error) { byId('rename-error').textContent = errorText(error); byId('rename-error').hidden = false; return; }
     commitCandidate(candidate, function () { closeModal(); if (view === 'bank-detail') ui.detailId = bank.Id; show(view); managementNotice('题库名称已保存。'); });
   }
-  function canReplace() { return !state.Active || (state.Active.Completed && !state.Active.FeedbackPending) || window.confirm('开始新一轮会替换未完成的进度，已累计的错题次数保留。继续？'); }
+  function needsReplacement() { return state.Active && (!state.Active.Completed || state.Active.FeedbackPending); }
   function archiveActive() { if (state.Active && state.Active.Attempts && state.Active.Attempts.length) { C.archiveActive(state); ui.historyPage = 0; } }
   function getRange() {
     var b = selectedBank(), start = Number(ui.start), end = Number(ui.end);
     if (!b || Math.floor(start) !== start || Math.floor(end) !== end || start < 1 || end < start || end > b.Questions.length) throw new Error('请填写有效题号：1 ≤ 起始题号 ≤ 结束题号 ≤ ' + (b ? b.Questions.length : 0) + '。');
     return { bank: b, start: start, end: end };
   }
-  function begin(random, count) {
-    var r = getRange(); if (!canReplace()) return;
+  function begin(random, count, confirmed) {
+    var r = getRange(); if (!confirmed && needsReplacement()) return ask('本轮未完成的进度将被替换，已累计的错题次数保留。', '开始新一轮', function () { begin(random, count, true); });
     archiveActive();
     state.Active = C.createSession(r.bank, r.start, r.end, count || r.end - r.start + 1, random, random ? '随机考试' : '顺序练习');
     if (state.ShuffleOptions) C.shuffleOptions(r.bank, state.Active);
     state.SelectedBankId = r.bank.Id; persist(); show('quiz');
   }
-  function beginQuestions(bank, ids) {
-    if (!ids.length || !canReplace()) return;
+  function beginQuestions(bank, ids, confirmed) {
+    if (!ids.length) return;
+    if (!confirmed && needsReplacement()) return ask('本轮未完成的进度将被替换，已累计的错题次数保留。', '开始重练', function () { beginQuestions(bank, ids, true); });
     archiveActive();
     state.Active = C.createSession(bank, 1, bank.Questions.length, 1, false, '错题重练');
     state.Active.QuestionIds = ids.slice(); state.Active.Position = 0; state.Active.Attempts = []; state.Active.Draft = []; state.Active.Completed = false; state.Active.FeedbackPending = false;
@@ -620,7 +634,19 @@
     modal.innerHTML = '<section class="modal" role="dialog" aria-modal="true" aria-labelledby="exam-title"><h2 id="exam-title">随机考试</h2><p>抽取范围：第 ' + range.start + '–' + range.end + ' 题</p><div class="field"><label for="exam-count">抽取题数（1–' + maximum + '）</label><input id="exam-count" type="number" min="1" max="' + maximum + '" step="1" inputmode="numeric" value="' + Math.min(20, maximum) + '"></div><p id="exam-error" class="error-text" role="alert" hidden></p><div class="actions">' + button('取消', 'close-modal', false) + button('进入考试', 'confirm-exam', true) + '</div></section>';
     modal.hidden = false; byId('exam-count').focus(); byId('exam-count').select();
   }
-  function closeModal() { modal.hidden = true; modal.innerHTML = ''; modalKind = ''; renameId = ''; if (modalReturnFocus && document.documentElement.contains(modalReturnFocus)) modalReturnFocus.focus(); }
+  var onConfirm = null;
+  function ask(message, label, proceed) {
+    modalReturnFocus = document.activeElement;
+    modalKind = 'confirm';
+    onConfirm = proceed;
+    modal.innerHTML = '<section class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-description">' +
+      '<h2 id="confirm-title">' + esc(label) + '</h2><p id="confirm-description">' + esc(message) + '</p>' +
+      '<div class="actions">' + button('取消', 'close-modal', false, ' id="confirm-cancel"') +
+      button(label, 'accept-confirm', true) + '</div></section>';
+    modal.hidden = false;
+    byId('confirm-cancel').focus();
+  }
+  function closeModal() { onConfirm = null; modal.hidden = true; modal.innerHTML = ''; modalKind = ''; renameId = ''; if (modalReturnFocus && document.documentElement.contains(modalReturnFocus)) modalReturnFocus.focus(); }
   function choose(id) {
     var s = state.Active;
     if (!s || s.Completed || s.FeedbackPending || C.isReviewing(s)) return;
@@ -768,8 +794,9 @@
     show(s.Completed && !s.FeedbackPending ? 'result' : 'quiz');
     if (isFill(q)) maybeAutoGrade(s.BankId, s.SessionId, attempt.AttemptId);
   }
-  function finish() {
-    if (!state.Active || !window.confirm('现在交卷？已填写的答案会提交，其余未答题按 0 分计算。')) return;
+  function finish(confirmed) {
+    if (!state.Active) return;
+    if (!confirmed) return ask('现在交卷？已填写的答案会提交，其余未答题按 0 分计算。', '确认交卷', function () { finish(true); });
     var s = state.Active;
     C.finish(state, activeBank());
     clearDraftTimer(); persist(); show('result');
@@ -800,7 +827,7 @@
   }
   function importFiles(files) {
     if (!files.length || working || !ready) return;
-    if (view === 'editor' && !leaveEditor()) return;
+    if (view === 'editor' && editorDirty()) return discardChanges(function () { importFiles(files); });
     if (view === 'quiz') { showNotice('请先保存并返回首页，再导入题库。'); return; }
     working = true; app.className = 'busy';
     var imported = 0, duplicate = 0, errors = [], chain = Promise.resolve();
@@ -823,12 +850,16 @@
   }
   function restore(file) {
     if (!file || working) return;
-    if (view === 'editor' && !leaveEditor()) return;
+    if (view === 'editor' && editorDirty()) return discardChanges(function () { restore(file); });
     working = true; app.className = 'busy';
     readFile(file).then(function (text) {
       var next = C.validateState(JSON.parse(text));
-      if (!window.confirm('备份含 ' + next.Banks.length + ' 个题库、' + next.Wrongs.length + ' 道错题。恢复会替换当前所有题库和记录（API Key 不包含在备份中，且仍不会写入备份）。继续？')) return;
-      return store.save(next).then(function () { AI.clearKey(); state = next; ready = true; ui.end = 0; clearDraftTimer(); applyDisplay(); show('home'); showNotice('数据备份已恢复。AI API Key 未随备份导入。'); });
+      ask('备份中有 ' + next.Banks.length + ' 个题库、' + next.Wrongs.length + ' 道错题。恢复后将替换本机现有题库和记录。', '恢复备份', function () {
+        commitCandidate(next, function () {
+          AI.clearKey(); ready = true; ui.end = 0; clearDraftTimer(); applyDisplay();
+          show('home'); showNotice('数据备份已恢复。API Key 需重新填写。');
+        });
+      });
     }).then(function () { working = false; app.className = ''; }, function (error) { working = false; app.className = ''; showNotice('恢复失败：' + errorText(error), true); });
   }
 
@@ -987,7 +1018,12 @@
     if (action === 'guide-done') {
       byId('starter').open = false;
       byId('starter').querySelector('summary').focus();
-      try { localStorage.setItem('chooser-guide:' + location.pathname, 'done'); } catch (ignored) {}
+      return;
+    }
+    if (action === 'accept-confirm' && onConfirm) {
+      var proceed = onConfirm;
+      closeModal();
+      proceed();
       return;
     }
     if (action === 'close-modal') { closeModal(); return; }
@@ -1059,9 +1095,10 @@
     }
     if (action === 'delete-bank') {
       b = bankById(element.getAttribute('data-id'));
-      if (!window.confirm('删除「' + b.Name + '」及其错题次数、相关答题进度和历史成绩？')) return;
-      var deletion = copyState(); C.deleteBank(deletion, b.Id);
-      commitCandidate(deletion, function () { if (ui.bankFilter === b.Id) { ui.bankFilter = ''; ui.wrongPage = 0; } ui.end = 0; show('manage'); managementNotice('题库已删除。'); }); return;
+      return ask('删除「' + b.Name + '」及其错题次数、相关答题进度和历史成绩？', '删除题库', function () {
+        var deletion = copyState(); C.deleteBank(deletion, b.Id);
+        commitCandidate(deletion, function () { if (ui.bankFilter === b.Id) { ui.bankFilter = ''; ui.wrongPage = 0; } ui.end = 0; show('manage'); managementNotice('题库已删除。'); });
+      });
     }
     if (action === 'backup') { C.validateState(state); download('EasyChooser备份-' + new Date().toISOString().slice(0, 10) + '.json', JSON.stringify(state), 'application/json;charset=utf-8'); return; }
     if (action === 'history-prev' || action === 'history-next') { ui.historyPage += action === 'history-prev' ? -1 : 1; show('history'); return; }
@@ -1114,7 +1151,11 @@
   document.addEventListener('click', function (event) {
     var link = linkElement(event.target);
     if (working) { if (actionElement(event.target) || link) event.preventDefault(); return; }
-    if (link && !link.getAttribute('data-act') && view === 'editor' && !leaveEditor()) { event.preventDefault(); return; }
+    if (link && !link.getAttribute('data-act') && view === 'editor' && editorDirty()) {
+      event.preventDefault();
+      discardChanges(function () { link.click(); });
+      return;
+    }
     var element = actionElement(event.target); if (!element || element.disabled) return;
     if (element.animate && element.getAttribute('data-act') !== 'option' && !reducedMotion.matches) {
       element.animate([{opacity:0.7}, {opacity:1}], {duration:150, easing:'ease-out'});
@@ -1174,7 +1215,8 @@
     if (working) { event.preventDefault(); return; }
     if (!modal.hidden) {
       if (event.key === 'Escape' || event.keyCode === 27) { closeModal(); event.preventDefault(); }
-      if (event.key === 'Enter' || event.keyCode === 13) { try { handle(modalKind === 'rename' ? 'confirm-rename' : 'confirm-exam'); } catch (error) { showNotice(errorText(error), true); } event.preventDefault(); }
+      if (modalKind !== 'confirm' && (event.key === 'Enter' || event.keyCode === 13)) {
+        try { handle(modalKind === 'rename' ? 'confirm-rename' : 'confirm-exam'); } catch (error) { showNotice(errorText(error), true); } event.preventDefault(); }
       if ((event.key === 'Tab' || event.keyCode === 9)) {
         var controls = modal.querySelectorAll('input,textarea,button'), first = controls[0], last = controls[controls.length - 1];
         if (event.shiftKey && document.activeElement === first) { last.focus(); event.preventDefault(); }

@@ -15,7 +15,10 @@ const root = process.env.CHOOSER_URL || 'http://127.0.0.1:18964/quiz/';
     page.on('pageerror',e=>errors.push(e.message));
     const click = action => page.locator('[data-act="'+action+'"]').first().click();
     await page.goto(root);
-    await page.waitForSelector('#starter[open]');
+    await page.waitForSelector('#starter');
+    assert.equal(await page.locator('#starter').getAttribute('open'),null);
+    await page.click('#starter summary');
+    await page.waitForFunction(()=>document.querySelector('#starter .starter-content').getAnimations().length>0);
     await click('guide-done');
     await page.evaluate(()=>navigator.serviceWorker.ready.then(()=>true));
     await page.evaluate(async () => {
@@ -58,8 +61,10 @@ const root = process.env.CHOOSER_URL || 'http://127.0.0.1:18964/quiz/';
       const cache=await caches.open(name);
       await cache.put('./unused.js',new Response('old'));
     });
-    page.once('dialog',d=>d.accept());
-    await Promise.all([page.waitForNavigation(),click('check-update')]);
+    page.on('dialog',d=>{ errors.push(d.message()); return d.dismiss(); });
+    await click('check-update');
+    await page.waitForSelector('[role="alertdialog"]');
+    await Promise.all([page.waitForNavigation(),click('accept-confirm')]);
     await page.waitForSelector('#starter');
     assert.deepEqual(await page.evaluate(async ()=>{
       const store=await window.ChooserStorage.open();

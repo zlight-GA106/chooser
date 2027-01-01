@@ -164,7 +164,7 @@ button,a.button,summary{touch-action:manipulation}.card-title h1{min-width:0}.ac
 @media(prefers-reduced-motion:no-preference){
  button,.button,.option{transition:transform .12s ease-out,background-color .14s,color .14s,border-color .14s}
  button:active:not(:disabled),.button:active{transform:scale(.975)}
- .starter[open] ol,.review[open] .review-body,.board[open] .numbers{animation:reveal-list .18s ease-out}
+ .review[open] .review-body,.board[open] .numbers{animation:reveal-list .18s ease-out}
  @keyframes reveal-list{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:translateY(0)}}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -172,4 +172,10 @@ button,a.button,summary{touch-action:manipulation}.card-title h1{min-width:0}.ac
  .feedback[role="status"]{animation:reveal-list .19s ease-out}
  .numbers button[aria-current="step"]{animation:current-step .2s ease-out}
  @keyframes current-step{from{transform:scale(.92)}to{transform:scale(1)}}
+}
+.starter-content{overflow:hidden;display:flow-root}
+#confirm-description{line-height:1.7;overflow-wrap:anywhere;margin:14px 0 20px}
+@media(prefers-reduced-motion:no-preference){
+  [role="alertdialog"]{animation:reveal-list .16s ease-out}
+  .starter[open] .starter-content{animation:reveal-list .2s ease-out}
 }
