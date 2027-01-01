@@ -107,7 +107,8 @@
     var left = window.pageXOffset, top = window.pageYOffset;
     var previous = view;
     view = name;
-    if (name === 'settings') renderSettings();
+    if (name === 'bank-picker') renderBankPicker();
+    else if (name === 'settings') renderSettings();
     else if (name === 'quiz') renderQuiz();
     else if (name === 'result') renderResult();
     else if (name === 'wrong') renderWrongs();
@@ -229,20 +230,33 @@
   }, true);
   function beginnerGuide() {
     return '<details class="starter" id="starter"><summary>新手指引</summary><div class="starter-content">' +
-      '<ol><li><strong>选题库</strong>　先试用内置题库，或点击「导入题库」选择 XML 或 CSV 文件。</li>' +
+      '<ol><li><strong>选题库</strong>　点「选择题库」试用内置题库，或点击「导入题库」选择 XML 或 CSV 文件。</li>' +
       '<li><strong>开始练习</strong>　点击「开始答题」顺序作答，或点击「随机考试」指定抽题数量。设置中可调整题号范围和评分方式。</li>' +
       '<li><strong>切换题目</strong>　提交前可在答题卡中跳题、标记。选「保存并返回」后，下次从首页继续。</li>' +
       '<li><strong>复习错题</strong>　交卷后打开错题本，按次数筛选，重练或导出 XML。换设备前请先在设置的题库管理中备份。</li></ol>' +
       '<div class="actions">' + button('知道了', 'guide-done', true) + '<a href="help.html" class="button">查看完整帮助</a></div></div></details>';
   }
+  function renderBankPicker() {
+    var selected = selectedBank();
+    app.innerHTML = '<section class="card"><div class="card-title"><h1>选择题库</h1>' +
+      button('取消', 'home', false) + '</div>' +
+      '<fieldset class="bank-list"><legend>本轮使用的题库</legend>' +
+      state.Banks.map(function (bank) {
+        return '<label class="bank-row"><input type="radio" name="practice-bank" value="' + esc(bank.Id) + '"' +
+          checked(selected && selected.Id === bank.Id) + '><span>' + esc(bank.Name) +
+          '</span><small>' + bank.Questions.length + ' 题</small></label>';
+      }).join('') + '</fieldset><div class="actions">' + button('确认选择', 'confirm-bank', true) + '</div></section>';
+  }
   function renderHome() {
     var bank = selectedBank(), s = state.Active, pending = pendingCount();
     if (bank && (!ui.end || ui.bank !== bank.Id)) initRange(bank);
-    var options = state.Banks.map(function (b) { return '<option value="' + esc(b.Id) + '"' + (bank && bank.Id === b.Id ? ' selected' : '') + '>' + esc(b.Name) + ' · ' + b.Questions.length + ' 题</option>'; }).join('');
+
     var resume = s && activeBank() ? button(!s.Completed || s.FeedbackPending ? '继续上次进度' : '查看上次成绩', !s.Completed || s.FeedbackPending ? 'resume' : 'result', false) : '';
-    app.innerHTML = '<section class="card"><div class="card-title"><h1>选择题库</h1><div class="home-tools">' + button('设置', 'settings', false) +
+    app.innerHTML = '<section class="card"><div class="card-title"><h1>练习首页</h1><div class="home-tools">' + button('设置', 'settings', false) +
       button('检查更新', 'check-update', false) + '</div></div>' + beginnerGuide() +
-      '<div class="field"><label for="bank-picker">选择已有题库</label><select id="bank-picker"' + (bank ? '' : ' disabled') + '>' + (options || '<option>请先导入题库</option>') + '</select></div>' +
+      '<div class="field"><span>当前题库</span><button type="button" id="bank-picker" data-act="pick-bank"' +
+      (bank ? '' : ' disabled') + '><span>' + (bank ? esc(bank.Name) + ' · ' + bank.Questions.length + ' 题' : '请先导入题库') +
+      '</span><strong>选择题库 ›</strong></button></div>' +
       '<button type="button" class="upload" data-act="import" title="选择 CSV 或 XML 文件，或拖入窗口">＋ 导入题库（CSV / XML）</button>' +
       '<div class="settings"><label class="check-label"><input type="checkbox" data-setting="ShuffleOptions" id="shuffle-options"' + checked(state.ShuffleOptions) + '>随机选项</label></div>' +
       '<p class="range-hint">' + (bank ? '本轮范围　' + esc(ui.start) + '–' + esc(ui.end) + ' 题' : '请先导入 CSV 或 XML 题库') + '</p>' +
@@ -1087,6 +1101,15 @@
       else showNotice('当前浏览器不支持全屏，可横屏或放大字号。');
       return;
     }
+    if (action === 'pick-bank') { show('bank-picker'); return; }
+    if (action === 'confirm-bank' && view === 'bank-picker') {
+      var picked = app.querySelector('input[name="practice-bank"]:checked');
+      if (!picked || !bankById(picked.value)) throw new Error('请选择一个题库。');
+      if (state.SelectedBankId !== picked.value) {
+        state.SelectedBankId = picked.value; ui.end = 0; persist();
+      }
+      show('home'); return;
+    }
     if (action === 'use-bank') { state.SelectedBankId = element.getAttribute('data-id'); ui.end = 0; persist(); show('home'); return; }
     if (action === 'export-bank') {
       b = bankById(element.getAttribute('data-id'));
@@ -1200,7 +1223,6 @@
       else if (view === 'home') show('home', true);
     }
     if (el.id === 'range-start' || el.id === 'range-end') rememberRange();
-    if (el.id === 'bank-picker') { state.SelectedBankId = el.value; ui.end = 0; persist(); show('home', true); }
   });
   byId('xml-input').addEventListener('change', function () {
     var files = this.files;

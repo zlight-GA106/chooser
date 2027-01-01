@@ -44,7 +44,7 @@ const root = process.env.CHOOSER_URL || 'http://127.0.0.1:18962/quiz/';
       await click('pause');
       await click('import');
       await page.setInputFiles('#xml-input',path.join(__dirname,'../dist/fill-blank-example.xml'));
-      await page.waitForFunction(()=>document.querySelector('#bank-picker').selectedOptions[0].textContent.includes('Linux'));
+      await page.waitForFunction(()=>document.querySelector('#bank-picker').textContent.includes('Linux'));
       page.on('dialog', dialog=>dialog.accept());
       await click('start');
       await page.fill('.fill-input','pwd');

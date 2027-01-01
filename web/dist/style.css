@@ -234,3 +234,13 @@ select:disabled{cursor:default;opacity:.6}
 .guide-back:hover{background:var(--primary);color:var(--on-primary)}
 @media(max-width:560px){#guide .guide-section ol,#guide .guide-section ul{padding-left:1.4em}}
 @media(prefers-reduced-motion:no-preference){html.help-page{scroll-behavior:smooth}}
+#bank-picker,.bank-row{display:flex;align-items:center;text-align:left;width:100%;gap:12px;min-height:54px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);cursor:pointer}
+#bank-picker span,.bank-row span{flex:1;min-width:0;overflow-wrap:anywhere}
+#bank-picker strong,.bank-row small{color:var(--primary);white-space:nowrap;font-size:.92rem}
+.bank-list{border:0;margin:0;padding:0;min-width:0}
+.bank-list legend{padding:0;color:var(--muted);margin-bottom:10px}
+.bank-row+.bank-row{margin-top:10px}
+.bank-row input[type=radio]{width:21px;height:21px;flex:none;margin:0;accent-color:var(--primary)}
+#bank-picker:hover,.bank-row:hover,.bank-row:focus-within{border-color:var(--primary)}
+.bank-row:has(input:checked){background:var(--tint);border-color:var(--primary)}
+@media(prefers-reduced-motion:no-preference){.bank-row{transition:background-color .16s,border-color .16s}.bank-row:active{transform:scale(.99)}}
