@@ -240,7 +240,11 @@ select:disabled{cursor:default;opacity:.6}
 .bank-list{border:0;margin:0;padding:0;min-width:0}
 .bank-list legend{padding:0;color:var(--muted);margin-bottom:10px}
 .bank-row+.bank-row{margin-top:10px}
-.bank-row input[type=radio]{width:21px;height:21px;flex:none;margin:0;accent-color:var(--primary)}
+ .bank-row input[type=checkbox]{appearance:none;-webkit-appearance:none;display:block;box-sizing:border-box;width:22px;height:22px;flex:none;margin:0;border-radius:5px;border:2px solid var(--muted);background:var(--surface);cursor:pointer}
+.bank-row input[type=checkbox]:checked{background:#1158d5;border-color:#1158d5}
+.bank-row input[type=checkbox]:checked:after{content:"";display:block;width:6px;height:11px;margin:1px auto 0;border:solid white;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.bank-row input[type=checkbox]:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+@media(forced-colors:active){.bank-row input[type=checkbox]{appearance:auto}}
 #bank-picker:hover,.bank-row:hover,.bank-row:focus-within{border-color:var(--primary)}
 .bank-row:has(input:checked){background:var(--tint);border-color:var(--primary)}
 @media(prefers-reduced-motion:no-preference){.bank-row{transition:background-color .16s,border-color .16s}.bank-row:active{transform:scale(.99)}}

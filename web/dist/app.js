@@ -240,9 +240,9 @@
     var selected = selectedBank();
     app.innerHTML = '<section class="card"><div class="card-title"><h1>选择题库</h1>' +
       button('取消', 'home', false) + '</div>' +
-      '<fieldset class="bank-list"><legend>本轮使用的题库</legend>' +
+      '<fieldset class="bank-list"><legend>本轮使用的题库（单选）</legend>' +
       state.Banks.map(function (bank) {
-        return '<label class="bank-row"><input type="radio" name="practice-bank" value="' + esc(bank.Id) + '"' +
+        return '<label class="bank-row"><input type="checkbox" name="practice-bank" value="' + esc(bank.Id) + '"' +
           checked(selected && selected.Id === bank.Id) + '><span>' + esc(bank.Name) +
           '</span><small>' + bank.Questions.length + ' 题</small></label>';
       }).join('') + '</fieldset><div class="actions">' + button('确认选择', 'confirm-bank', true) + '</div></section>';
@@ -1198,6 +1198,14 @@
   document.addEventListener('change', function (event) {
     if (!ready || working) return;
     var el = event.target, setting = el.getAttribute('data-setting');
+    if (view === 'bank-picker' && el.name === 'practice-bank') {
+      var boxes = app.querySelectorAll('input[name="practice-bank"]');
+      for (var i = 0; i < boxes.length; i++) {
+        if (boxes[i] !== el) boxes[i].checked = false;
+      }
+      app.querySelector('[data-act="confirm-bank"]').disabled = !el.checked;
+      return;
+    }
     if (el.getAttribute && el.getAttribute('data-fill-index') !== null) { flushDraftPersist(); return; }
     if (el.id === 'ai-provider' || el.id === 'ai-base-url') {
       if (el.id === 'ai-provider' && el.value === 'DEEPSEEK') {
